@@ -62,10 +62,11 @@ async def _discover(state: CrawlState) -> dict:
     return {"sources": sources}
 
 
-async def _harvest_one(s: dict, plan, cfg: dict | None = None) -> tuple[list, dict]:
+async def _harvest_one(s: dict, plan, cfg: dict | None = None, page: dict | None = None) -> tuple[list, dict]:
     """Scrape one source (Firecrawl or media handler), dedup, archive raw, then extract. The extract
     STEP honours the grow mode: RAW stores the cleaned text directly (no LLM); LLM mines Q&A pairs.
-    Page scraping + media intake (vision/STT, its own toggle) are unaffected — only Q&A mining is gated."""
+    Page scraping + media intake (vision/STT, its own toggle) are unaffected — only Q&A mining is gated.
+    `page`: a page the caller already read (the bots, crawler.py), so it is not fetched twice."""
     u = {"input": 0, "output": 0, "calls": 0, "fc_calls": 0}
     url = s.get("url")
     if not url:
@@ -75,11 +76,18 @@ async def _harvest_one(s: dict, plan, cfg: dict | None = None) -> tuple[list, di
     media = media_handlers.detect(url)
     mmodel = mprov = None
     pubdate = None                                          # original publish date (from scrape meta)
-    if media:
+    if media and page is None:
         raw, title, mu, mmodel, mprov = await media_handlers.extract(media, url, plan)
         u["input"] += mu.get("input", 0); u["output"] += mu.get("output", 0); u["calls"] += mu.get("calls", 0)
     else:
-        page = await firecrawl.scrape(url); u["fc_calls"] += 1
+        media = None
+        if page is None:
+            report: dict = {}
+            page = await firecrawl.scrape(url, report=report); u["fc_calls"] += 1
+            if report.get("why") == "noindex":
+                return [], u                               # the page asks not to be kept
+        if (page or {}).get("noindex"):
+            return [], u
         raw = (page or {}).get("markdown") or _clean(s.get("content", ""))
         title = (page or {}).get("title") or s.get("title") or ""
         pubdate = (page or {}).get("published_date")
@@ -159,6 +167,12 @@ async def _index(state: CrawlState) -> dict:
         # heavy PageRank/cluster refresh runs on the analytics worker's cadence (+ its rolling repair).
         await edges_mod.build_edges_for([n["qa_id"] for n in created if n.get("qa_id")])
     return {"created": created}
+
+
+async def harvest_page(url: str, page: dict, plan) -> tuple[list, dict]:
+    """Keep a page the caller already read (dedup → archive → extract), without fetching it again.
+    Used by the bots (crawler.py). Returns (nodes, usage); index them with index_pairs."""
+    return await _harvest_one({"url": url, "title": (page or {}).get("title") or ""}, plan, page=page)
 
 
 async def harvest_url(url: str, title: str, plan) -> tuple[list, dict]:

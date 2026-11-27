@@ -39,8 +39,9 @@ _PAGE = """<!doctype html>
 <p class="sub">The web crawler of the Neura Search install at {host}</p>
 
 <p>Neura Search is open-source software that companies run on their own machines to search the
-web and their own knowledge. This crawler fetches public pages that people using this install
-search for, and checks those pages again later for changes.</p>
+web and their own knowledge. This crawler fetches public pages for this install: the sites its
+operator chose to index, pages that people using it search for, and those pages again later for
+changes.</p>
 
 <h2>How it behaves</h2>
 <ul>
@@ -48,8 +49,11 @@ search for, and checks those pages again later for changes.</p>
       (<a href="https://www.rfc-editor.org/rfc/rfc9309">RFC 9309</a>). Rules for
       <code>{token}</code> apply to it; without those, the rules for <code>*</code> do.</li>
   <li>It always names itself: <code>{ua}</code></li>
-  <li>It makes at most one request to your site every {interval}, and waits longer when your
-      robots.txt sets a <code>Crawl-delay</code>.</li>
+  <li>It makes at most one request to your site every {interval}, however many of its bots are
+      running, and waits longer when your robots.txt sets a <code>Crawl-delay</code>.</li>
+  <li>It obeys <code>&lt;meta name="robots"&gt;</code>: a <code>noindex</code> page is not kept,
+      and the links of a <code>nofollow</code> page, or a <code>rel="nofollow"</code> link, are
+      not followed.</li>
   <li>When your site answers 429 or 503 it backs off, for as long as <code>Retry-After</code>
       says if you send one.</li>
   <li>It does not disguise itself as a browser, use other people's internet connections, or

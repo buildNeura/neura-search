@@ -12,6 +12,7 @@ import time
 import httpx
 import pytest
 
+import crawl_clock
 import crawl_policy as C
 from config import get_settings
 
@@ -23,13 +24,13 @@ def _clean(monkeypatch):
     """Fresh caches and clocks per test, every address public, and a short pace."""
     C._robots.clear()
     C._robots_loading.clear()
-    C._next_at.clear()
-    C._strikes.clear()
+    crawl_clock.use(crawl_clock.LocalClock())
 
     async def public(_url):
         return True
     monkeypatch.setattr(C, "_public", public)
     monkeypatch.setattr(get_settings(), "crawl_min_interval_seconds", 0.0)
+    monkeypatch.setattr(C, "MIN_INTERVAL_FLOOR_S", 0.0)
     yield
     C._transport = None
 
@@ -192,22 +193,36 @@ def test_one_request_per_site_per_interval(monkeypatch):
     C._transport = _serve({})                            # robots.txt 404: no rules
 
     async def two_then_other():
-        t0 = time.monotonic()
+        await asyncio.gather(C.rules_for("https://site.example/"), C.rules_for("https://other.example/"))
         assert await C.admit("https://site.example/a") is None
+        t1 = time.monotonic()
         assert await C.admit("https://other.example/a") is None     # another site: no wait
-        t_other = time.monotonic() - t0
+        t_other = time.monotonic() - t1
         assert await C.admit("https://site.example/b") is None      # same site: waits its turn
-        return t_other, time.monotonic() - t0
+        return t_other, time.monotonic() - t1
 
     t_other, t_same = asyncio.run(two_then_other())
     assert t_other < 0.2 and t_same >= 0.28
 
 
+def test_robots_txt_waits_its_turn_too(monkeypatch):
+    monkeypatch.setattr(get_settings(), "crawl_min_interval_seconds", 0.3)
+    seen: list = []
+    C._transport = _serve({}, seen)
+
+    async def go():
+        t0 = time.monotonic()
+        assert await C.admit("https://site.example/a") is None      # robots.txt, then the page
+        return time.monotonic() - t0
+    assert asyncio.run(go()) >= 0.28 and [r.url.path for r in seen] == ["/robots.txt"]
+
+
 def test_a_turn_too_far_off_is_refused_not_waited(monkeypatch):
-    monkeypatch.setattr(get_settings(), "crawl_min_interval_seconds", 5.0)
     C._transport = _serve({})
 
     async def go():
+        await C.rules_for("https://site.example/")
+        get_settings().crawl_min_interval_seconds = 5.0
         assert await C.admit("https://site.example/a", max_wait=1) is None
         return await C.admit("https://site.example/b", max_wait=1)
 
@@ -227,19 +242,19 @@ def test_crawl_delay_makes_the_pace_slower_never_faster(monkeypatch):
 
 def test_429_and_503_push_the_next_turn_out():
     C.note_status("https://busy.example/x", 429, "120")
-    assert C._next_at["busy.example"] - time.monotonic() > 100     # Retry-After honoured
+    assert crawl_clock.get().next_at["busy.example"] - time.monotonic() > 100     # Retry-After honoured
     C.note_status("https://slow.example/x", 503)
-    first = C._next_at["slow.example"] - time.monotonic()
+    first = crawl_clock.get().next_at["slow.example"] - time.monotonic()
     C.note_status("https://slow.example/x", 503)
-    second = C._next_at["slow.example"] - time.monotonic()
+    second = crawl_clock.get().next_at["slow.example"] - time.monotonic()
     assert 50 < first < 70 and second > 100                       # doubles without Retry-After
     C.note_status("https://slow.example/x", 200)
-    assert "slow.example" not in C._strikes                       # a good answer resets it
+    assert "slow.example" not in crawl_clock.get().strikes                       # a good answer resets it
 
 
 def test_backoff_is_capped():
     C.note_status("https://busy.example/x", 429, "999999")
-    assert C._next_at["busy.example"] - time.monotonic() <= C.BACKOFF_MAX_S + 1
+    assert crawl_clock.get().next_at["busy.example"] - time.monotonic() <= C.BACKOFF_MAX_S + 1
 
 
 # ------------------------------------------------------------------ one polite request
@@ -442,6 +457,7 @@ _OWN_CLIENTS = {
     "clients/google_connector.py": "the Gmail API, with the user's OAuth grant",
     "clients/geo.py": "the geocoding API and the free geo database download",
     "clients/neura_media.py": "the bundled media service",
+    "clients/speech.py": "the operator's speech-to-text model API (media is fetched through crawl_policy)",
     "clients/web_search.py": "the operator's SearXNG",
     "dev_api/perception.py": "the operator's vision model API (media links use crawl_policy)",
 }

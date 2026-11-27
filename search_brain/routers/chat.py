@@ -4,7 +4,8 @@ Brain-chat (NH/chat): multi-turn, retrieval-grounded conversation over the knowl
 - Scoped: the caller can pass `scope` (selected node ids) so the chat is grounded ONLY in that
   subgraph; otherwise it retrieves across the whole permitted brain (hybrid search).
 - Glass-box: emits the nodes it used (sources) so the viewer can light them up + cite them.
-- Gated + metered: requires an LLM plan ($20 sub OR $5 BYOM); standard search stays free.
+- Needs the install's chat model (docs/models.md) and counts against the company's AI limits;
+  standard search works without it.
 - Streamed token-by-token as SSE (EventSource: token via ?token=), multi-turn via conversation_id.
 - mode=compare → a structured Agreements / Conflicts / Gaps comparison of the selected nodes.
 """
@@ -192,7 +193,7 @@ async def chat(
     deep_research: bool = Query(False, description="iterative targeted web research: reformulate the question into sub-queries, multi-pass grow, grade coverage, retry, then answer (slower, thorough)"),
     principal: Principal = Depends(require_login),
 ) -> StreamingResponse:
-    """Streamed, grounded brain-chat (SSE). Requires an LLM plan ($20 sub or $5 BYOM)."""
+    """Streamed, grounded brain-chat (SSE). Needs the install's chat model."""
     plan = await billing_mod.resolve_llm_access(principal.user_id, principal.viewer.tenant_id)
     if plan is None:
         raise HTTPException(status_code=402, detail="AI is not set up on this install. An admin connects a model (see docs/models.md).")

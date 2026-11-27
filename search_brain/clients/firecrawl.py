@@ -18,6 +18,7 @@ from urllib.parse import urlsplit, urljoin
 import httpx
 from loguru import logger
 
+import crawl_links
 import crawl_policy
 from config import get_settings
 
@@ -269,8 +270,10 @@ def _refused(page: Optional[dict]) -> bool:
 # in flight and at most _RENDER_MAX of them may hold a browser render. A single user-facing
 # grow (≤4 concurrent fetches) never queues; a query storm becomes a queue instead of a
 # brownout. Lazy init: the semaphores must bind to the serving event loop, not import time.
-_SCRAPE_MAX = 8
-_RENDER_MAX = 3
+# Both are the operator's to set (FETCH_MAX_IN_FLIGHT, RENDER_MAX_IN_FLIGHT): they describe how
+# much this box's Firecrawl can take, so they move together with Firecrawl's own capacity.
+_SCRAPE_MAX = max(1, int(settings.fetch_max_in_flight))
+_RENDER_MAX = max(1, min(int(settings.render_max_in_flight), _SCRAPE_MAX))
 _SCRAPE_SEM: "asyncio.Semaphore | None" = None
 _RENDER_SEM: "asyncio.Semaphore | None" = None
 
@@ -358,10 +361,16 @@ async def _rung_set(domain: str, rung: str) -> None:
         pass
 
 
-async def scrape(url: str, timeout: float = 30.0) -> Optional[dict[str, Any]]:
-    """Scrape a URL → {url, title, markdown, html, content} or None. Self-hosted Firecrawl only.
-    Returns None when the page is empty, gone, refused or disallowed by robots.txt (so callers
-    fall back to their own snippet instead of archiving garbage).
+async def scrape(url: str, timeout: float = 30.0, *, report: Optional[dict] = None,
+                 keep_noindex: bool = False, max_wait: Optional[float] = None) -> Optional[dict[str, Any]]:
+    """Scrape a URL → {url, title, markdown, html, content, links, ...} or None. Self-hosted
+    Firecrawl only. Returns None when the page is empty, gone, refused or disallowed by
+    robots.txt (so callers fall back to their own snippet instead of archiving garbage), and when
+    the page asks not to be indexed (<meta name="robots" content="noindex">). keep_noindex=True
+    returns such a page with empty text and noindex=True, for the bots that follow its links.
+    `report`, when given, receives why no page came back: {"why": ..., "status": ...}, and
+    "fetched": True once a request really went to the site. max_wait: how long to wait for the
+    site's turn (default half the timeout; the bots, which are in no hurry, wait longer).
 
     TWO TIERS, both from this machine under our own name:
       1. fastMode → Firecrawl's fetch engine, plain HTTP (~1-3s) — enough for most pages.
@@ -369,37 +378,57 @@ async def scrape(url: str, timeout: float = 30.0) -> Optional[dict[str, Any]]:
     A refusal on either tier ends it: no further attempt in any other way.
     F9 rung-memory steers the ladder per domain: known JavaScript sites skip tier 1; sites that
     refused the bot are left alone inside their block TTL."""
+    report = report if report is not None else {}
+    url = crawl_links.normalize(url) or ""
+    if not url:
+        report["why"] = crawl_policy.NOT_WEB
+        return None
+    report["max_wait"] = max_wait
     dom = _host(url)
     rung = await _rung_get(dom)
     if rung == "hard_blocked":
         logger.info(f"firecrawl: {dom} refused this bot recently — leaving {url} alone")
+        report["why"] = "blocked"
         return None
     scrape_sem, _ = _load_sems()
     async with scrape_sem:
-        return await _scrape_ladder(url, dom, rung, timeout)
+        page = await _scrape_ladder(url, dom, rung, timeout, report)
+    if page is not None and page.get("noindex") and not keep_noindex:
+        report["why"] = "noindex"
+        return None
+    return page
 
 
-async def _stop_on_no(page: Optional[dict], url: str, dom: str) -> bool:
+async def _stop_on_no(page: Optional[dict], url: str, dom: str, report: Optional[dict] = None) -> bool:
     """True when the answer ends the ladder: the page is gone, or the site refused the bot. A
     wall strikes the domain (rung memory); a refusing status alone does not, because a single
     URL that 403s says nothing about the rest of the site."""
+    report = report if report is not None else {}
     if not page:
         return False
     if _status(page) in _GONE_STATUS:
+        report.update(why="gone", status=_status(page))
         return True
     if _refused(page):
         logger.info(f"firecrawl: {url} refused this bot (status {_status(page)}) — leaving it")
+        report.update(why="refused", status=_status(page))
         if _wall(page.get("markdown") or ""):
             await _rung_set(dom, "hard_blocked")
         return True
     return False
 
 
-async def _scrape_ladder(url: str, dom: str, rung, timeout: float) -> Optional[dict[str, Any]]:
+async def _scrape_ladder(url: str, dom: str, rung, timeout: float,
+                         report: Optional[dict] = None) -> Optional[dict[str, Any]]:
+    report = report if report is not None else {}
     if rung != "render":
-        page = await _firecrawl_scrape(url, timeout, fast=True)
-        if await _stop_on_no(page, url, dom):
+        page = await _firecrawl_scrape(url, timeout, fast=True, report=report)
+        if await _stop_on_no(page, url, dom, report):
             return None
+        if page and page.get("noindex"):
+            return page                              # it asked not to be kept: no render either
+        if report.get("why") in _NOT_ADMITTED:
+            return None                              # robots.txt or the site's pace said no
         if page and not _looks_blocked(page.get("markdown") or ""):
             logger.info(f"firecrawl scrape via=direct for {url}")
             if rung is not None:                     # was remembered as something else → correct it
@@ -409,17 +438,26 @@ async def _scrape_ladder(url: str, dom: str, rung, timeout: float) -> Optional[d
     else:
         logger.info(f"firecrawl: rung-memory says {dom} needs JavaScript — rendering")
     _, render_sem = _load_sems()
+    fetched, wait = report.get("fetched"), report.get("max_wait")
+    report.clear()
+    report["max_wait"] = wait
+    if fetched:
+        report["fetched"] = True
     async with render_sem:                     # playwright is the scarce resource — cap it hardest
-        page = await _firecrawl_scrape(url, timeout, fast=False)
+        page = await _firecrawl_scrape(url, timeout, fast=False, report=report)
     if not page:
+        report.setdefault("why", "failed")
         return None       # fetch failure ≠ block (dead URL / timeout) — never strike the domain
-    if await _stop_on_no(page, url, dom):
+    if await _stop_on_no(page, url, dom, report):
         return None
+    if page.get("noindex"):
+        return page
     if _looks_blocked(page.get("markdown") or ""):
         # Thin-but-markerless = dead/empty page → skip WITHOUT striking the domain: extract mode
         # lets users submit arbitrary URLs, so thin-page strikes would let two crafted dead links
         # suppress a whole legitimate domain's growth for 24h (censorship-DoS).
         logger.info(f"firecrawl: thin page for {url} — skipping")
+        report["why"] = "thin"
         return None
     logger.info(f"firecrawl scrape via=render for {url}")
     await _rung_set(dom, "render")
@@ -452,13 +490,16 @@ def _firecrawl_headers() -> dict:
     return {}
 
 
-async def _admitted(url: str, timeout: float) -> bool:
-    """crawl_policy's yes for one Firecrawl fetch, waiting at most half the caller's budget."""
-    why = await crawl_policy.admit(url, max_wait=max(1.0, timeout / 2))
-    if why:
-        logger.info(f"crawler: not fetching {url}: {why}")
-        return False
-    return True
+_NOT_ADMITTED = (crawl_policy.NOT_WEB, crawl_policy.NOT_PUBLIC, crawl_policy.ROBOTS_NO,
+                 crawl_policy.PACE_NO, crawl_policy.CLOCK_NO)
+
+
+def _page_directives(raw_html: str, base: str) -> tuple[set, list]:
+    """(robots meta directives, links) of one page. Run in a worker thread: the scans are
+    linear, but a 2 MB page still takes a moment the event loop should not wait for."""
+    directives = crawl_links.robots_meta(raw_html)
+    links = [] if "nofollow" in directives else crawl_links.links_in_html(raw_html, base)
+    return directives, links
 
 
 async def _final_url_ok(url: str, meta: dict) -> bool:
@@ -473,57 +514,95 @@ async def _final_url_ok(url: str, meta: dict) -> bool:
         return False
 
 
-async def _firecrawl_scrape(url: str, timeout: float = 30.0, fast: bool = False) -> Optional[dict[str, Any]]:
+async def _ask_firecrawl(url: str, payloads: list[dict], timeout: float,
+                         report: dict) -> Optional[dict[str, Any]]:
+    """One page read through Firecrawl, inside crawl_policy.turn(): the site's turn first, and at
+    most one of our requests to the site in flight until its answer is in, so Firecrawl's own
+    queue cannot bunch two requests together. `payloads` are tried in order while Firecrawl
+    answers 400 (a build that rejects a format; the site was not asked). Returns Firecrawl's
+    data dict, or None with report["why"] set."""
+    wait = report.get("max_wait")
+    async with crawl_policy.turn(url, max_wait=float(wait) if wait else max(1.0, timeout / 2)) as why:
+        if why:
+            logger.info(f"crawler: not fetching {url}: {why}")
+            report["why"] = why
+            return None
+        report["fetched"] = True
+        for i, payload in enumerate(payloads):
+            try:
+                async with httpx.AsyncClient(timeout=timeout) as client:
+                    resp = await client.post(f"{settings.firecrawl_api_url}/v1/scrape",
+                                             headers=_firecrawl_headers(), json=payload)
+                if resp.status_code == 400 and i + 1 < len(payloads):
+                    continue
+                resp.raise_for_status()
+                body = resp.json()
+            except Exception as e:
+                logger.warning(f"firecrawl scrape failed for {url}: {e}")
+                report["why"] = "failed"
+                return None
+            if not body.get("success"):
+                report["why"] = "failed"
+                return None
+            d = body.get("data", {}) or {}
+            meta = d.get("metadata", {}) or {}
+            crawl_policy.note_status(url, meta.get("statusCode") or meta.get("status_code"))
+            return d
+    report["why"] = "failed"
+    return None
+
+
+async def _firecrawl_scrape(url: str, timeout: float = 30.0, fast: bool = False,
+                            report: Optional[dict] = None) -> Optional[dict[str, Any]]:
     """Self-hosted Firecrawl scrape → {url, title, markdown, html, content, status, ...}, or None
     on failure, empty or not admitted. An empty page that answered with a refusing or gone status
     comes back as {url, status, markdown: ""} so the ladder stops instead of rendering it.
     fast=True sends fastMode (fetch engine) and MUST omit waitFor: any browser-only option steers
     Firecrawl's engine selection to playwright, defeating the cheap tier."""
+    report = report if report is not None else {}
     if not url or not available():
+        report["why"] = "failed"
         return None
-    if not await _admitted(url, timeout):
+    # onlyMainContent: Firecrawl strips nav/header/footer/sidebars (readability) server-side
+    # → the markdown is the article/thread body, so extraction isn't starved by nav junk
+    # (the main reason forum/thin pages fell back to shallow).
+    # NOTE: this Firecrawl build does NOT accept "images" as a format — sending it makes the
+    # WHOLE request 400 (so every scrape returned nothing). Images are recovered from the
+    # html/metadata by _collect_images instead.
+    # rawHtml: the FULL document (incl. <head>) — needed to read the publish date from
+    # <meta article:published_time>/JSON-LD datePublished, which onlyMainContent strips from
+    # `html` and which Firecrawl's `metadata` dict often omits. Parsed then discarded (not
+    # stored) — the workbench needs a date on every source.
+    # headers: our User-Agent, which Firecrawl sends to the site on both tiers.
+    payload = ({"url": url, "formats": ["markdown", "html", "rawHtml"],
+                "fastMode": True, "onlyMainContent": True,
+                "headers": crawl_policy.headers()} if fast else
+               {"url": url, "formats": ["markdown", "html", "rawHtml"],
+                "waitFor": 2000, "onlyMainContent": True,
+                "headers": crawl_policy.headers()})
+    d = await _ask_firecrawl(url, [payload], timeout, report)
+    if d is None:
         return None
-    try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                f"{settings.firecrawl_api_url}/v1/scrape",
-                headers=_firecrawl_headers(),
-                # onlyMainContent: Firecrawl strips nav/header/footer/sidebars (readability) server-side
-                # → the markdown is the article/thread body, so extraction isn't starved by nav junk
-                # (the main reason forum/thin pages fell back to shallow).
-                # NOTE: this Firecrawl build does NOT accept "images" as a format — sending it makes the
-                # WHOLE request 400 (so every scrape returned nothing). Images are recovered from the
-                # html/metadata by _collect_images instead.
-                # rawHtml: the FULL document (incl. <head>) — needed to read the publish date from
-                # <meta article:published_time>/JSON-LD datePublished, which onlyMainContent strips from
-                # `html` and which Firecrawl's `metadata` dict often omits. Parsed then discarded (not
-                # stored) — the workbench needs a date on every source.
-                # headers: our User-Agent, which Firecrawl sends to the site on both tiers.
-                json=({"url": url, "formats": ["markdown", "html", "rawHtml"],
-                       "fastMode": True, "onlyMainContent": True,
-                       "headers": crawl_policy.headers()} if fast else
-                      {"url": url, "formats": ["markdown", "html", "rawHtml"],
-                       "waitFor": 2000, "onlyMainContent": True,
-                       "headers": crawl_policy.headers()}),
-            )
-            resp.raise_for_status()
-            data = resp.json()
-    except Exception as e:
-        logger.warning(f"firecrawl scrape failed for {url}: {e}")
-        return None
-    if not data.get("success"):
-        return None
-    d = data.get("data", {}) or {}
     meta = d.get("metadata", {}) or {}
     status = meta.get("statusCode") or meta.get("status_code")
-    crawl_policy.note_status(url, status)
     if not await _final_url_ok(url, meta):
         logger.info(f"crawler: {url} redirected to a page robots.txt disallows — dropped")
+        report["why"] = crawl_policy.ROBOTS_NO
         return None
+    raw_html = d.get("rawHtml") or d.get("html") or ""
+    final = (meta.get("url") if isinstance(meta.get("url"), str) else None) or url
+    directives, links = await asyncio.to_thread(_page_directives, raw_html, final)
     md = (d.get("markdown") or "")[:_MAX_CHARS]
+    if ("noindex" in directives and not _wall(md)
+            and _status({"status": status}) not in (_REFUSED_STATUS | _GONE_STATUS)):
+        return {"url": url, "status": status, "markdown": "", "content": "", "title": "",
+                "noindex": True, "nofollow": "nofollow" in directives, "links": links}
     if not md.strip():
         stub = {"url": url, "status": status, "markdown": ""}
-        return stub if _status(stub) in (_REFUSED_STATUS | _GONE_STATUS) else None
+        if _status(stub) in (_REFUSED_STATUS | _GONE_STATUS):
+            return stub
+        report["why"] = "thin"
+        return None
     html = (d.get("html") or "")[:_MAX_CHARS]
     # Fetch meter (cost audit 2026-07-25): renders are the line to price (a render pulls the
     # page's scripts and images too, ~0.5–1.5 MB on the wire). Fire-and-forget; never in the
@@ -543,6 +622,8 @@ async def _firecrawl_scrape(url: str, timeout: float = 30.0, fast: bool = False)
         "status": status,   # final HTTP status → dead-link guard
         "images": _collect_images(d, html, url),   # real source-page images (lead first)
         "published_date": _publish_date(meta, d.get("rawHtml") or html),   # original publish date (workbench)
+        "links": links,                            # for the bots (crawler.py); none when nofollow
+        "nofollow": "nofollow" in directives,
     }
 
 
@@ -714,45 +795,25 @@ async def _fc_structured(url: str, timeout: float, fast: bool,
     """One whole-document Firecrawl scrape (onlyMainContent:False, rawHtml requested with a
     400-retry for builds that reject the format). fast=True = fetch engine; fast=False = browser
     render. `wait_ms` is the browser-render settle time. Admitted by crawl_policy first."""
-    if not await _admitted(url, timeout):
-        return None
+    payloads = []
     for formats in (["markdown", "html", "rawHtml"], ["markdown", "html"]):
-        try:
-            if fast:
-                # fast tier MUST omit waitFor: any browser-only option steers Firecrawl's engine
-                # selection to playwright, silently spending a render.
-                payload: dict[str, Any] = {"url": url, "formats": formats, "fastMode": True,
-                                           "onlyMainContent": False,
-                                           "headers": crawl_policy.headers()}
-            else:
-                # settle time: client-rendered catalogs (Angular/React PLPs) hydrate their product
-                # grid AFTER first paint — 2s often captured only the nav shell.
-                payload = {"url": url, "formats": formats, "waitFor": max(1000, int(wait_ms)),
-                           "onlyMainContent": False, "headers": crawl_policy.headers()}
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(
-                    f"{settings.firecrawl_api_url}/v1/scrape",
-                    headers=_firecrawl_headers(),
-                    json=payload,
-                )
-                if resp.status_code == 400 and "rawHtml" in formats:
-                    continue   # this build rejects the format — retry without it
-                resp.raise_for_status()
-                body = resp.json()
-                if not body.get("success"):
-                    return None
-                d = body.get("data", {}) or {}
-                meta = d.get("metadata", {}) or {}
-                crawl_policy.note_status(url, meta.get("statusCode") or meta.get("status_code"))
-                if not await _final_url_ok(url, meta):
-                    logger.info(f"crawler: {url} redirected to a page robots.txt disallows — dropped")
-                    return None
-                return d
-        except Exception as e:
-            logger.warning(f"firecrawl structured scrape ({'fast' if fast else 'browser'}) "
-                           f"failed for {url}: {e}")
-            return None
-    return None
+        if fast:
+            # fast tier MUST omit waitFor: any browser-only option steers Firecrawl's engine
+            # selection to playwright, silently spending a render.
+            payloads.append({"url": url, "formats": formats, "fastMode": True,
+                             "onlyMainContent": False, "headers": crawl_policy.headers()})
+        else:
+            # settle time: client-rendered catalogs (Angular/React PLPs) hydrate their product
+            # grid AFTER first paint — 2s often captured only the nav shell.
+            payloads.append({"url": url, "formats": formats, "waitFor": max(1000, int(wait_ms)),
+                             "onlyMainContent": False, "headers": crawl_policy.headers()})
+    d = await _ask_firecrawl(url, payloads, timeout, {})
+    if d is None:
+        return None
+    if not await _final_url_ok(url, d.get("metadata", {}) or {}):
+        logger.info(f"crawler: {url} redirected to a page robots.txt disallows — dropped")
+        return None
+    return d
 
 
 def _structured_blocked(d: Optional[dict[str, Any]]) -> bool:
@@ -777,9 +838,11 @@ def _structured_refused(d: Optional[dict[str, Any]]) -> bool:
 
 def answer_was_no(page: Optional[dict[str, Any]]) -> Optional[str]:
     """For a page dict from scrape_structured(): 'gone' (404/410), 'refused' (a refusing status
-    or a wall), else None."""
+    or a wall), 'noindex' (the page asks not to be kept), else None."""
     if not page:
         return None
+    if page.get("noindex"):
+        return "noindex"
     if _status(page) in _GONE_STATUS:
         return "gone"
     return "refused" if _refused(page) else None
@@ -822,6 +885,11 @@ async def scrape_structured(url: str, timeout: float = 30.0,
         if len(fetched) > len(raw_html):
             raw_html = fetched
     md = (d.get("markdown") or "")[:_MAX_CHARS]
+    if d and not _structured_refused(d) and raw_html:
+        directives = await asyncio.to_thread(crawl_links.robots_meta, raw_html)
+        if "noindex" in directives:                # the page asks not to be kept: nothing is
+            return {"url": url, "status": meta.get("statusCode") or meta.get("status_code"),
+                    "markdown": "", "noindex": True, "via": via}
     html = (d.get("html") or "")[:_MAX_CHARS]
     jsonld_raw = _pluck_jsonld(raw_html)
     state_json_raw = _pluck_state_json(raw_html)

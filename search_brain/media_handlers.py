@@ -16,6 +16,10 @@ Q&A extraction + indexing + cost-audit path as web pages. Models are admin-confi
 the sb_settings "media" key; the whole modality (or any single handler) can be disabled
 there, in which case the handler returns empty text and the crawler simply skips that URL
 (no cost, no broken nodes). Video keyframe vision is deferred (needs ffmpeg in the image).
+
+Speech to text uses the operator's own model when STT_URL is set (clients/speech.py, any
+OpenAI-compatible server), and nothing else: a failure there is not sent on to another provider.
+Media on the web is fetched by our own bot first (crawl_policy), and only the bytes go to a model.
 """
 from __future__ import annotations
 
@@ -26,6 +30,8 @@ from loguru import logger
 import billing as billing_mod
 from clients import llm_provider
 from clients import neura_media
+from clients import speech
+from config import get_settings
 
 _EXT = {
     "image": (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff"),
@@ -109,7 +115,11 @@ async def _image(url: str, plan) -> tuple[str, str, dict, Optional[str], Optiona
     cfg = await _cfg()
     if not (cfg.get("enabled") and cfg.get("image")):
         return "", "", {}, None, None
-    text, usage = await llm_provider.describe_image(url, plan=_vision_plan(cfg, plan))
+    data = await speech.fetch(url, llm_provider._IMG_MAX_BYTES)       # our bot reads it, not the model's
+    if not data:
+        return "", "", {}, None, None
+    text, usage = await llm_provider.describe_image(image_bytes=data, mime=_mime_for(url),
+                                                    plan=_vision_plan(cfg, plan))
     if not text or not text.strip():
         return "", "", {}, None, None
     return text, f"Image: {_name(url)}", {
@@ -117,30 +127,62 @@ async def _image(url: str, plan) -> tuple[str, str, dict, Optional[str], Optiona
     }, cfg.get("vision_model"), cfg.get("vision_provider")
 
 
-async def _audio(url: str, plan) -> tuple[str, str, dict, Optional[str], Optional[str]]:
-    """Download + STT (Whisper) → transcript text."""
-    cfg = await _cfg()
-    if not (cfg.get("enabled") and cfg.get("audio")):
-        return "", "", {}, None, None
-    text, usage = await llm_provider.transcribe_media(url, plan=_stt_plan(cfg, plan))
+def _stt_cap() -> int:
+    return speech.max_bytes() if speech.configured() else llm_provider._STT_MAX_BYTES
+
+
+async def _speech(modality: str, name: str, data: bytes, cfg: dict, plan,
+                  prefer_free: bool = False) -> tuple[str, str, dict, Optional[str], Optional[str]]:
+    """Audio or video bytes → transcript, by the first speech-to-text the install has: the
+    operator's STT_URL; else the bundled media service; else the provider in the media settings."""
+    label = "Audio" if modality == "audio" else "Video"
+    if speech.configured():
+        text = await speech.transcribe(data, name)
+        if not text:
+            return "", "", {}, None, None
+        return text, f"{label}: {name}", {"input": 0, "output": 0, "calls": 1}, \
+            get_settings().stt_model, speech.where()
+    if _free_engine(cfg, True):                    # the bundled service, when it runs
+        try:
+            text, usage = await neura_media.transcribe(data, name)
+            if text:
+                return text, f"{label}: {name}", {"minutes": float(usage.get("minutes") or 0.0), "calls": 1}, \
+                    "faster-whisper", "neura-media"
+        except Exception as e:
+            logger.warning(f"media: bundled transcription failed for {name}: {e}")
+    text, usage = await llm_provider.transcribe_media(media_bytes=data, filename=name,
+                                                      plan=_stt_plan(cfg, plan))
     if not text or not text.strip():
         return "", "", {}, None, None
-    return text, f"Audio: {_name(url)}", {"input": 0, "output": 0, "calls": int(usage.get("calls", 1))}, \
+    return text, f"{label}: {name}", {"input": 0, "output": 0, "calls": int(usage.get("calls", 1)),
+                                      "minutes": float(usage.get("minutes") or 0.0)}, \
         cfg.get("stt_model"), cfg.get("stt_provider")
 
 
+async def _audio(url: str, plan) -> tuple[str, str, dict, Optional[str], Optional[str]]:
+    """Fetch (politely) + speech to text → transcript text."""
+    cfg = await _cfg()
+    if not (cfg.get("enabled") and cfg.get("audio")):
+        return "", "", {}, None, None
+    data = await speech.fetch(url, _stt_cap())
+    if not data:
+        return "", "", {}, None, None
+    return await _speech("audio", _name(url), data, cfg, plan)
+
+
 async def _video(url: str, plan) -> tuple[str, str, dict, Optional[str], Optional[str]]:
-    """Best-effort: transcribe the video's audio track (most STT endpoints accept mp4/webm
+    """Best-effort: transcribe the video's audio track (most STT servers accept mp4/webm
     containers). Keyframe vision is deferred — it needs ffmpeg to sample frames."""
     cfg = await _cfg()
     if not (cfg.get("enabled") and cfg.get("video")):
         return "", "", {}, None, None
-    text, usage = await llm_provider.transcribe_media(url, plan=_stt_plan(cfg, plan))
-    if not text or not text.strip():
-        logger.info(f"media: video STT yielded nothing for {url} (keyframe vision needs ffmpeg); skipping")
+    data = await speech.fetch(url, _stt_cap())
+    if not data:
         return "", "", {}, None, None
-    return text, f"Video: {_name(url)}", {"input": 0, "output": 0, "calls": int(usage.get("calls", 1))}, \
-        cfg.get("stt_model"), cfg.get("stt_provider")
+    out = await _speech("video", _name(url), data, cfg, plan)
+    if not out[0]:
+        logger.info(f"media: no speech found in {url}; skipping")
+    return out
 
 
 _HANDLERS: dict[str, Handler] = {"image": _image, "audio": _audio, "video": _video}
@@ -191,6 +233,12 @@ async def extract_bytes(modality: str, filename: str, data: bytes, plan,
     name = filename or "media"
     if not cfg.get(modality, True):
         return "", "", {}, None, None
+    if modality in ("audio", "video"):
+        try:
+            return await _speech(modality, name, data, cfg, plan, prefer_free)
+        except Exception as e:
+            logger.warning(f"media extract_bytes ({modality}) failed for {name}: {e}")
+            return "", "", {}, None, None
     # FREE engine first when chosen; if it yields nothing (service down/blank) fall through to paid.
     if _free_engine(cfg, prefer_free):
         try:

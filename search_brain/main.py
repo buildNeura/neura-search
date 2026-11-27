@@ -19,6 +19,7 @@ from database import init_db, close_db
 from clients import qdrant_client, minio_client
 from routers import search as search_router
 from routers import bot_info as bot_info_router
+from routers import crawl as crawl_router
 from routers import nodes as nodes_router
 from routers import graph_view as graph_router
 from routers import ingest as ingest_router
@@ -43,6 +44,7 @@ from routers import posts as posts_router
 from routers import forum as forum_router
 from routers import embed as embed_router
 from routers import tickets as tickets_router
+from routers import console as console_router
 
 settings = get_settings()
 
@@ -146,6 +148,13 @@ async def lifespan(app: FastAPI):
         logger.warning(f"⚠️ MinIO bucket bootstrap skipped: {e}")
     # Auto-growth crawler: the loop starts but stays PAUSED until the admin flips
     # growth.enabled (Start/Pause) — it polls the flag and does zero work while paused.
+    import crawl_clock
+    crawl_clock.get()                          # a CRAWL_CLOCK value we cannot use stops startup here
+    try:
+        import crawler
+        crawler.start_in_service()  # the bots in this service (service_bots; 0 = none); seeds give them work
+    except Exception as e:
+        logger.warning(f"⚠️ crawler bots not started: {e}")
     try:
         import growth_worker
         growth_worker.start()
@@ -192,6 +201,13 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"⚠️ connector worker not started: {e}")
     yield
+    try:
+        import crawler
+        await crawler.stop_in_service()
+        import crawl_frontier
+        await crawl_frontier.close()
+    except Exception:
+        pass
     try:
         import growth_worker
         await growth_worker.stop()
@@ -290,12 +306,14 @@ app.include_router(dev_api_router.router)          # /brain/v1/* REST + API keys
 app.include_router(auth_session_router.router)     # /brain/auth/* sign-in, sign-out, set-password
 app.include_router(people_router.router)           # /brain/people/* company people admin
 app.include_router(bot_info_router.router)         # /bot — what our crawler is and how to stop it
+app.include_router(crawl_router.router)            # /brain/crawl/* — the operator's crawler controls
 app.include_router(skills_router.router)           # /brain/skills* — executable-procedure layer
 app.include_router(connectors_router.router)       # /brain/connectors* — standing external syncs
 app.include_router(posts_router.router)            # /brain/posts + comments/reactions (social layer)
 app.include_router(forum_router.router)            # /brain/forum/* — categories, threads, answers, votes
 app.include_router(embed_router.router)            # /brain/embed/* — website search-bar widget (public, key+origin gated)
 app.include_router(tickets_router.router)          # POST /brain/ingest/tickets — helpdesk export import
+app.include_router(console_router.router)          # /brain/console/* — skills, feed, forum, data sources, admin pages
 
 
 @app.get("/health", tags=["Health"])

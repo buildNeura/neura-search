@@ -40,9 +40,9 @@ excluding VAT.
 | 3 | ~10B | 12 × SX135 · 12–20 × AX102 · 6–10 × GEX44 · 10–15 × AX42 · load balancing, monitoring, spares | ~€5,900–7,900 |
 
 **Not included:** heavy media processing at scale (speech to text, OCR, image captions), which
-could add a lot of GPU at stage 3; paid proxies, if the sites you index block datacenter
-addresses; the people who run it (we expect stage 2 to need one infrastructure engineer and
-stage 3 two to four).
+could add a lot of GPU at stage 3; the people who run it (we expect stage 2 to need one
+infrastructure engineer and stage 3 two to four). Sites that refuse the crawler stay out of the
+index at every stage; the crawler never works around a refusal ([crawler.md](crawler.md)).
 
 ## What limits each stage
 
@@ -60,9 +60,11 @@ For the stage 0 pair:
 
 ## What has to be built on the way (not in this release)
 
-This release runs on one machine. The code already keeps 8-bit vectors in memory with the full
-vectors on disk, and limits how hard it fetches from any one site. These are the changes the
-plan needs as the index grows, in roughly the order you would meet them:
+This release runs on one machine, or with extra crawler processes on as many machines as you
+like. The code already keeps 8-bit vectors in memory with the full vectors on disk, and keeps one
+pace per site across every bot of the install: the to-do list is shared in Postgres and the
+per-site clock in Redis or Postgres ([crawler.md](crawler.md)). These are the changes the plan
+needs as the index grows, in roughly the order you would meet them:
 
 1. **Trim storage** (~670 KB → ~150 KB per page): compress archived snapshots, expire raw
    archives the web can give back, keep sentence vectors 8-bit.
@@ -72,8 +74,9 @@ plan needs as the index grows, in roughly the order you would meet them:
    vectors on NVMe to re-score the top candidates, and the long tail on disk. Search traffic is
    heavily skewed to a small popular slice, so the hot tier answers most queries.
 4. **Shard the vector index and Postgres** (by page hash) across AX102-class boxes.
-5. **A central fetch scheduler** for a fleet of fetch workers, with per-site politeness held in
-   one place so many workers never hammer one site.
+5. **A to-do list that outgrows one table.** The shared list keeps one row per page seen. Past
+   a few hundred million pages, split it by site across databases and keep the "already seen"
+   check in a compact set (a Bloom filter) instead of one row per page.
 6. **Freshness as the main job.** At large sizes most fetching is revisiting known pages on a
    schedule by content type, not finding new ones.
 

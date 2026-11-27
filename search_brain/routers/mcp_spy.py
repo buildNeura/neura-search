@@ -4,7 +4,7 @@ spy MCP server — a SECOND, deliberately tiny MCP endpoint at /brain/spy/mcp.
 Why a separate server rather than one more tool on the research one:
 
   • TOKEN COST. The research server ships ~7k tokens of tool definitions into every
-    conversation. An agent that only does fast lookups should not carry 25 research tools it
+    conversation. An agent that only does fast lookups should not carry 26 research tools it
     will never call. This server is one tool.
   • NO WRONG-TOOL RISK. A developer who connects only this cannot accidentally fire a
     multi-second research call inside a hot loop. That becomes a deployment-time guarantee

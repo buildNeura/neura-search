@@ -4,7 +4,7 @@ The transport (JSON-RPC over Streamable HTTP, auth before body) is mcp_transport
 module is the tool catalogue and what each call does. Auth = OAuth 2.1 bearer
 (dev_api/oauth.py); every tools/call is scope-checked, rate-limited (rps) and metered
 (monthly cap) before dispatch. All reads are ZERO-LLM. `search` and
-`extractive_answer` GROW from the live web on a miss/thin topic (same engine + per-tenant
+REST `/v1/answer` GROW from the live web on a miss/thin topic (same engine + per-tenant
 caps as the workspace; grown pages become permanent nodes) — every other read is
 cached-only; writes are explicit tools with their own quota.
 
@@ -100,14 +100,14 @@ TOOLS: list[dict] = [
     # wrong between similar tools it is nearly always because the descriptions overlapped.
     {"name": "spy", "title": "Fast lookup of things you can name",
      "description": ("USE THIS FIRST when you know WHAT you are looking for — a product, company, "
-                     "place, person, error message, standard, or any other named thing. Returns in "
-                     "When the query has a selective term every result is guaranteed to CONTAIN it "
-                     "you searched for: ask about toronto and nothing lacking 'toronto' comes back. "
+                     "place, person, error message, standard, or any other named thing. "
+                     "When the query has a selective term, every result is guaranteed to CONTAIN "
+                     "the word you searched for: ask about toronto and nothing lacking 'toronto' comes back. "
                      "Returns records for you to read; it writes no answer and reasons across "
                      "nothing. "
                      "Strongest when the query names something. On broader questions it ranks by "
-                     "meaning and reports in `guarantee` which terms it could guarantee — reach for "
-                     "`search` when you want a composed answer rather than the records. "
+                     "meaning — reach for `search` when you want a composed answer rather than the "
+                     "records. "
                      "Results with indexed:false and no node_id are unverified live web previews, "
                      "not stored facts: treat them as leads and say so if you repeat them. That "
                      "call takes a few seconds instead of milliseconds, and the material is stored "
@@ -438,7 +438,7 @@ TOOLS: list[dict] = [
          "version": {"type": "integer", "description": "specific version (default: latest)"}}}},
     {"name": "compile_skill", "title": "Compile a skill (async)",
      "description": ("Compile a graph neighborhood into a named executable skill.  Runs in the background "
-                     "and LLM-powered server-side (paid plans; the only non-no-model op, and "
+                     "and uses this install's AI model (the only tool that does, and "
                      "it never blocks reads) — returns {skill_id, status:'compiling'} "
                      "immediately; poll get_skill for the artifact (~10-60s). The compiler "
                      "only uses knowledge already in the brain and fails honestly on a thin "

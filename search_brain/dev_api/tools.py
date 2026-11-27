@@ -2082,7 +2082,7 @@ async def t_get_skill(viewer: Viewer, args: dict) -> dict:
 
 
 async def t_compile_skill(viewer: Viewer, user_id: str, args: dict) -> dict:
-    """Enqueue an ASYNC skill compilation (LLM-powered, paid plans, off the hot path).
+    """Enqueue an ASYNC skill compilation (uses the install's AI model, off the hot path).
     Returns immediately with {skill_id, status:'compiling'} — poll get_skill for the artifact."""
     import skills as skills_mod
     from auth import Principal

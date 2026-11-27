@@ -13,13 +13,16 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="needs node
 
 
 def _pages() -> dict[str, str]:
-    from routers import auth_session, graph_view, oauth, people
-    return {"viewer": graph_view._HTML, "people": people._PAGE,
+    from routers import auth_session, console, crawl, graph_view, oauth, people
+    return {"viewer": graph_view._HTML, "people": people._PAGE, "crawler": crawl._PAGE,
             "set-password": auth_session._SET_PASSWORD_HTML,
-            "consent": oauth._CONSENT_PAGE.replace("__DATA__", "{}")}
+            "consent": oauth._CONSENT_PAGE.replace("__DATA__", "{}"),
+            **{"console-" + k: v for k, v in console.PAGES.items()}}
 
 
-@pytest.mark.parametrize("name", ["viewer", "people", "set-password", "consent"])
+@pytest.mark.parametrize("name", ["viewer", "people", "crawler", "set-password", "consent",
+                                  "console-skills", "console-feed", "console-forum",
+                                  "console-sources", "console-admin"])
 def test_inline_scripts_parse(name, tmp_path):
     html = _pages()[name]
     scripts = re.findall(r'<script(?![^>]*type="application/json")[^>]*>(.*?)</script>', html, re.S)

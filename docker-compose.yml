@@ -43,6 +43,9 @@ services:
       QDRANT_URL: http://qdrant:6333
       MINIO_ENDPOINT: s3:8333
       MINIO_SECURE: "false"
+      # Page reads this service sends to Firecrawl at once (searches and its own bots together).
+      FETCH_MAX_IN_FLIGHT: ${SEARCH_FETCH_MAX_IN_FLIGHT:-8}
+      RENDER_MAX_IN_FLIGHT: ${SEARCH_RENDER_MAX_IN_FLIGHT:-3}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -54,6 +57,33 @@ services:
       timeout: 5s
       retries: 10
       start_period: 60s
+    networks: [app, scrape]
+    logging: *logging
+
+  # --- Optional: more bots, in their own processes ---
+  #   docker compose --profile crawler up -d --scale crawler=3
+  # The search service's image, running only the bots (crawler.py). Each process runs the
+  # "bots per crawler process" set on the Crawler page, or CRAWL_BOTS if you set it here. They
+  # share the to-do list (Postgres) and the per-site clock (Redis) with the search service, so
+  # any number of them still makes one request per site per interval. Crawlers on other machines:
+  # docs/crawler.md.
+  crawler:
+    build: ./search_brain
+    profiles: ["crawler"]
+    restart: unless-stopped
+    command: ["python", "crawler.py"]
+    env_file: .env
+    environment:
+      LOGURU_DIAGNOSE: "False"
+      FIRECRAWL_API_URL: http://firecrawl-api:3002
+      QDRANT_URL: http://qdrant:6333
+      MINIO_ENDPOINT: s3:8333
+      MINIO_SECURE: "false"
+      FETCH_MAX_IN_FLIGHT: ${CRAWLER_FETCH_MAX_IN_FLIGHT:-16}
+      RENDER_MAX_IN_FLIGHT: ${CRAWLER_RENDER_MAX_IN_FLIGHT:-4}
+    depends_on:
+      search: { condition: service_healthy }
+    healthcheck: { disable: true }   # no web server; its heartbeat shows on the Crawler page
     networks: [app, scrape]
     logging: *logging
 
@@ -171,10 +201,12 @@ services:
       POSTGRES_PASSWORD: ${FIRECRAWL_POSTGRES_PASSWORD}
       BULL_AUTH_KEY: ${FIRECRAWL_BULL_AUTH_KEY}
       USE_DB_AUTHENTICATION: "false"
-      NUM_WORKERS_PER_QUEUE: 2
-      CRAWL_CONCURRENT_REQUESTS: 4
-      MAX_CONCURRENT_JOBS: 2
-      BROWSER_POOL_SIZE: 2
+      # Firecrawl's own capacity. Raise these, and the playwright pages below, before raising the
+      # bots or FETCH_MAX_IN_FLIGHT: more bots than Firecrawl can serve only wait in its queue.
+      NUM_WORKERS_PER_QUEUE: ${FIRECRAWL_WORKERS:-2}
+      CRAWL_CONCURRENT_REQUESTS: ${FIRECRAWL_CONCURRENT_REQUESTS:-4}
+      MAX_CONCURRENT_JOBS: ${FIRECRAWL_MAX_CONCURRENT_JOBS:-2}
+      BROWSER_POOL_SIZE: ${FIRECRAWL_BROWSER_POOL:-2}
       ENV: local
     depends_on:
       firecrawl-redis: { condition: service_started }
@@ -193,7 +225,7 @@ services:
     environment:
       PORT: 3000
       BLOCK_MEDIA: "true"
-      MAX_CONCURRENT_PAGES: 2
+      MAX_CONCURRENT_PAGES: ${FIRECRAWL_BROWSER_PAGES:-2}
       # The crawler's own name in every rendered page (third_party/firecrawl/bot-user-agent.patch).
       # Search also sends it as the User-Agent header on every request; see docs/crawler.md.
       BOT_USER_AGENT: "Mozilla/5.0 (compatible; NeuraSearchBot/1.0; +${PUBLIC_URL}/bot)"

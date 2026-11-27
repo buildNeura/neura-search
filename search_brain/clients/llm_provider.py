@@ -301,14 +301,8 @@ async def transcribe_media(media_url: Optional[str] = None, plan=None, model: Op
     if blob is None:
         if not media_url:
             return "", {}
-        try:
-            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as c:
-                r = await c.get(media_url)
-                r.raise_for_status()
-                blob = r.content
-        except Exception as e:
-            logger.warning(f"transcribe_media: download failed for {media_url}: {e}")
-            return "", {}
+        from clients import speech                     # our bot fetches it, the polite way
+        blob = await speech.fetch(media_url, _STT_MAX_BYTES)
     if not blob:
         return "", {}
     if len(blob) > _STT_MAX_BYTES:

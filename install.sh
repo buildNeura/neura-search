@@ -66,6 +66,21 @@ else
   LLM_MODEL=""
   if [ -n "$LLM_BASE_URL" ]; then read -r -p "Model name: " LLM_MODEL; fi
 
+  say "Optional: your speech-to-text server (makes uploaded recordings searchable). Leave empty to skip."
+  echo "  Any OpenAI-compatible /audio/transcriptions endpoint, e.g. https://api.openai.com/v1"
+  read -r -p "Speech-to-text URL: " STT_URL
+  STT_MODEL="whisper-1"; STT_API_KEY=""
+  if [ -n "$STT_URL" ]; then
+    read -r -p "Model name [whisper-1]: " m; STT_MODEL="${m:-whisper-1}"
+    read -r -s -p "API key (empty if none): " STT_API_KEY; echo
+  fi
+
+  # Every typed value goes into .env as-is, so none may expand or break out of its line there.
+  for name in PUBLIC_URL EMBED_URL EMBED_API_KEY EMBEDDING_MODEL RERANK_URL RERANK_MODEL RERANK_API_KEY \
+              LLM_BASE_URL LLM_MODEL STT_URL STT_MODEL STT_API_KEY; do
+    case "${!name}" in *'$'*|*'"'*|*"'"*|*'`'*|*'\'*|*' '*) fail "$name cannot contain \$, quotes, backslashes, backticks or spaces." ;; esac
+  done
+
   POSTGRES_PASSWORD="$(secret)"; REDIS_PASSWORD="$(secret)"; S3_KEY="search-$(secret | cut -c1-8)"
   umask 077
   cat > .env <<EOF
@@ -99,11 +114,16 @@ RERANK_API_KEY=${RERANK_API_KEY}
 LLM_BASE_URL=${LLM_BASE_URL}
 LLM_API_KEY=
 LLM_MODEL=${LLM_MODEL}
+STT_URL=${STT_URL}
+STT_API_KEY=${STT_API_KEY}
+STT_MODEL=${STT_MODEL}
 # OpenStreetMap geocoding needs a User-Agent naming your install and a contact address.
 GEO_NOMINATIM_UA=
-# The crawler (docs/crawler.md): who site owners can contact, and its pace per site.
+# The crawler (docs/crawler.md): who site owners can contact, its pace per site, and where the
+# per-site clock lives (auto: Redis here, shared by the search service and every crawler process).
 CRAWLER_CONTACT=${CRAWLER_CONTACT}
 CRAWL_MIN_INTERVAL_SECONDS=1
+CRAWL_CLOCK=auto
 EOF
   chmod 600 .env
   say "Wrote .env with generated passwords and keys."

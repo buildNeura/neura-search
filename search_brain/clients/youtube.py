@@ -13,13 +13,20 @@ answers can deep-link to the moment in the video (watch?v=ID&t=SECONDS).
 Cost: a few small HTTP requests per video — free. Every request goes through crawl_policy like
 any other page: YouTube's robots.txt is obeyed for each address the caption library asks for,
 YouTube's pace is kept, and our own User-Agent is sent. When YouTube says no (robots.txt, a block,
-a rate limit), the video keeps its snippet node; nothing retries another way. No captions /
-unavailable video → None as well (never a downgrade).
+a rate limit), nothing retries another way.
+
+In practice YouTube's robots.txt disallows the caption addresses (/api/ and /youtubei/), so a
+video is read from its watch page instead, which robots.txt allows: title, channel, date and the
+full description (chapters and links included). A video whose description is too thin keeps its
+snippet node. Audio is never downloaded from YouTube: its terms forbid it. A company's own videos
+are transcribed from the files themselves (upload them; speech to text is the operator's model,
+clients/speech.py).
 """
 from __future__ import annotations
 
 import asyncio
 import html as _html
+import json as _json
 import re
 from typing import Any, Optional
 
@@ -319,6 +326,49 @@ async def fetch_channel(url: str, timeout: float = 20.0) -> Optional[dict[str, A
             "published_date": None, "channel": title, "channel_id": cid}
 
 
+_PLAYER = re.compile(r"ytInitialPlayerResponse\s*=\s*")
+_WATCH_CAP = 3_000_000
+
+
+def _player(html: str) -> dict:
+    """The JSON the watch page carries about its video (ytInitialPlayerResponse), or {}."""
+    m = _PLAYER.search(html or "")
+    if not m:
+        return {}
+    try:
+        obj, _end = _json.JSONDecoder().raw_decode(html, m.end())
+    except ValueError:
+        return {}
+    return obj if isinstance(obj, dict) else {}
+
+
+async def watch_card(vid: str, timeout: float = 20.0) -> Optional[dict[str, Any]]:
+    """A video as described by its own watch page (which YouTube's robots.txt allows): title,
+    channel, date and full description. None when the page cannot be read or says too little."""
+    canonical = f"https://www.youtube.com/watch?v={vid}"
+    pr = _player(await _get_text(canonical, timeout, _WATCH_CAP))
+    vd = pr.get("videoDetails") or {}
+    mf = (pr.get("microformat") or {}).get("playerMicroformatRenderer") or {}
+    if str(vd.get("videoId") or vid) != vid:
+        return None
+    title = str(vd.get("title") or "").strip()
+    channel = str(vd.get("author") or "").strip()
+    desc = str(vd.get("shortDescription") or "").strip()
+    if not title or len(desc) < 200:
+        return None
+    date = str(mf.get("publishDate") or mf.get("uploadDate") or "")[:10] or None
+    words = [str(k) for k in (vd.get("keywords") or [])][:30]
+    lines = [f'The YouTube video "{title}"' + (f" by {channel}." if channel else "."), "", desc]
+    if words:
+        lines += ["", "Keywords: " + ", ".join(words)]
+    md = "\n".join(lines)[:80_000]
+    thumb = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+    logger.info(f"youtube: {vid} read from its watch page ({len(desc)} characters of description)")
+    return {"url": canonical, "title": title, "markdown": md, "html": "", "content": md,
+            "status": 200, "images": [thumb], "published_date": date,
+            "channel": channel, "video_id": vid, "transcript": False}
+
+
 async def fetch_page(url: str, timeout: float = 25.0) -> Optional[dict[str, Any]]:
     """YouTube 'scrape': captions + oEmbed → the same dict shape firecrawl.scrape() returns
     ({url,title,markdown,html,content,status,images,published_date}), or None when the video has
@@ -330,7 +380,7 @@ async def fetch_page(url: str, timeout: float = 25.0) -> Optional[dict[str, Any]
         # through to the generic scraper, which only ever gets YouTube's chrome.
         return await fetch_channel(url, timeout=min(timeout, 20.0)) if is_channel(url) else None
     if not available():
-        return None
+        return await watch_card(vid, timeout=min(timeout, 20.0))
     canonical = f"https://www.youtube.com/watch?v={vid}"
     meta_task = asyncio.ensure_future(_oembed(canonical))
     try:
@@ -340,11 +390,11 @@ async def fetch_page(url: str, timeout: float = 25.0) -> Optional[dict[str, Any]
     except Exception as e:
         meta_task.cancel()
         logger.info(f"youtube: transcript unavailable for {vid} ({type(e).__name__}: {e})")
-        return None
+        return await watch_card(vid, timeout=min(timeout, 20.0))
     if not segs:
         meta_task.cancel()
-        logger.info(f"youtube: no captions for {vid} — keeping snippet node")
-        return None
+        logger.info(f"youtube: no captions for {vid}")
+        return await watch_card(vid, timeout=min(timeout, 20.0))
     try:
         meta = await meta_task
     except Exception:

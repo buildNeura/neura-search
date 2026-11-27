@@ -202,10 +202,16 @@ async def _refresh_one(kpool, r, eplan, cfg: dict) -> dict:
             return out
 
     # A scrape/parse failure is treated as "unchanged" → back off (avoid hammering a flaky page).
+    report: dict = {}
     try:
-        page = await firecrawl.scrape(url)
+        page = await firecrawl.scrape(url, report=report)
     except Exception as e:
         logger.warning(f"refresh: scrape failed {url}: {e}")
+        await _reschedule(kpool, sid, prev_interval, False, cfg)
+        return out
+    if page is None and report.get("why") == "noindex":     # it now asks not to be kept
+        from graph.nodes import withdraw_source
+        await withdraw_source(url)
         await _reschedule(kpool, sid, prev_interval, False, cfg)
         return out
     md = (page.get("markdown") or page.get("content") or "").strip() if page else ""

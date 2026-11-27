@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     rerank_api_key: str = ""
     rerank_model: str = ""          # needed by Cohere-style servers, e.g. rerank-v3.5
     rerank_format: str = "tei"      # tei | cohere
+    # --- Speech to text (optional): any server speaking the OpenAI audio API (docs/models.md) ---
+    stt_url: str = ""               # base URL, e.g. https://api.openai.com/v1, http://stt:8000/v1
+    stt_api_key: str = ""
+    stt_model: str = "whisper-1"    # the model name the server expects
+    stt_max_mb: int = 25            # larger files are skipped (most servers cap uploads at 25 MB)
     # --- Hosted alternative for embeddings and reranking (used only when the URLs are empty) ---
     voyage_api_key: str = ""
 
@@ -295,6 +300,16 @@ class Settings(BaseSettings):
     # How a site owner reaches whoever runs this install (an email address or a web page), shown
     # on the /bot page the User-Agent links to. Blank: the page says the operator gave none.
     crawler_contact: str = ""
+    # Where the per-site clock lives (crawl_clock.py): auto | local | redis | postgres. Every
+    # process that fetches pages for this install must use the same shared store.
+    crawl_clock: str = "auto"
+    # Bots in THIS process. Unset: the operator's setting (bots inside the search service, or
+    # bots per crawler process), which can be changed while running. Set: fixed for this process.
+    crawl_bots: int | None = None
+    # How many page reads this process sends to Firecrawl at once, and how many of those may be
+    # browser renders. Raise them only together with Firecrawl's own capacity (docker-compose.yml).
+    fetch_max_in_flight: int = 8
+    render_max_in_flight: int = 3
 
     class Config:
         env_file = ".env"
@@ -419,6 +434,10 @@ def startup_problems(s: Settings) -> list[str]:
                         "(no path, query or fragment)")
     elif parts.scheme == "http" and parts.hostname not in ("localhost", "127.0.0.1"):
         problems.append("PUBLIC_URL must use https (http is only allowed for localhost)")
+    if (s.crawl_clock or "auto").strip().lower() not in ("auto", "local", "redis", "postgres"):
+        problems.append("CRAWL_CLOCK must be auto, local, redis or postgres")
+    if s.crawl_bots is not None and not 0 <= s.crawl_bots <= 256:
+        problems.append("CRAWL_BOTS must be between 0 and 256")
     if (s.trusted_proxy_header or "").lower() not in ("", "x-forwarded-for", "x-real-ip", "cf-connecting-ip"):
         problems.append("TRUSTED_PROXY_HEADER must be empty, x-forwarded-for, x-real-ip or cf-connecting-ip")
     return problems

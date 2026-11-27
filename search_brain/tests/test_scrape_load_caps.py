@@ -40,7 +40,7 @@ def test_total_concurrent_scrapes_are_capped(monkeypatch):
     _fresh_sems()
     meter = _Meter()
 
-    async def fake_fetch(url, timeout=30.0, fast=False):
+    async def fake_fetch(url, timeout=30.0, fast=False, report=None):
         await meter.enter(0.02)
         return {"url": url, "markdown": "x" * 400, "title": "t", "html": "", "content": "x" * 400}
 
@@ -69,7 +69,7 @@ def test_browser_renders_are_capped_harder(monkeypatch):
     _fresh_sems()
     render = _Meter()
 
-    async def fake_fetch(url, timeout=30.0, fast=False):
+    async def fake_fetch(url, timeout=30.0, fast=False, report=None):
         if fast:
             return None                      # tier 1 "fails" → every request escalates to render
         await render.enter(0.02)

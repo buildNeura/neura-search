@@ -363,7 +363,9 @@ async def graph_extract_page(
                 if said_no:
                     yield "data: " + json.dumps({"type": "note", "text": (
                         ("This site refuses automated reading, so its pages are left alone."
-                         if said_no == "refused" else "That page no longer exists.")
+                         if said_no == "refused" else
+                         "That page asks search engines not to keep it, so it is left alone."
+                         if said_no == "noindex" else "That page no longer exists.")
                         if page_no == 1 else f"Page {page_no} couldn't be fetched — stopping here.")}) + "\n\n"
                     break
                 if page.get("via") == "render" and not prefer_render:

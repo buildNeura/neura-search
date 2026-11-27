@@ -150,7 +150,13 @@ async def _caption_lead(images: list[str], plan: Any, cfg: dict) -> str:
         media = await billing_mod.get_setting("media", {})
         vplan = billing_mod.media_plan(media.get("vision_provider") or "deepinfra",
                                        media.get("vision_model") or "Qwen/Qwen3-VL-30B-A3B-Instruct", plan)
-        text, _usage = await llm_provider.describe_image(images[0], plan=vplan)
+        from clients import speech
+        import media_handlers
+        data = await speech.fetch(images[0], llm_provider._IMG_MAX_BYTES)   # our bot reads it, not the model's
+        if not data:
+            return ""
+        text, _usage = await llm_provider.describe_image(
+            image_bytes=data, mime=media_handlers._mime_for(images[0]), plan=vplan)
         return (text or "").strip()[:600]
     except Exception as e:
         logger.warning(f"image caption failed: {e}")

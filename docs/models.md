@@ -1,6 +1,6 @@
 # Models
 
-Neura Search uses three kinds of model. You choose and run them; Search connects to them over
+Neura Search uses four kinds of model. You choose and run them; Search connects to them over
 the APIs almost every provider and local model server speaks. Only the first is required.
 
 | Slot | Required | What it does | Without it |
@@ -8,6 +8,7 @@ the APIs almost every provider and local model server speaks. Only the first is 
 | Embedding model | yes | Turns pages, questions and queries into vectors, so search finds by meaning | Search cannot work |
 | Reranker | no | Re-reads the top 20 results next to the query and puts the best first | Results come in a good order, just not the best |
 | Chat model | no | Writes answers for chat, reasoning, analysis and skills | Those features are switched off; search and browsing work |
+| Speech to text | no | Turns recordings into searchable text: uploaded meetings, calls and videos, and audio files on sites the crawler reads | Audio and video are skipped |
 
 `install.sh` asks for the embedding model and, optionally, the other two. Everything below can
 also be set in `.env`; run `docker compose up -d search` after a change.
@@ -87,6 +88,34 @@ starts vLLM with `LLM_MODEL`. A model on CPU works but answers slowly.
 
 Admins can choose a different model per job and set monthly limits per company through the
 admin settings (`/brain/admin/generation_model`, `/brain/admin/limits`).
+
+## Speech to text (optional)
+
+Any server speaking the OpenAI audio API (`POST /audio/transcriptions`):
+
+```
+STT_URL=https://api.openai.com/v1         # base URL, including /v1
+STT_API_KEY=sk-...                        # if the server needs one
+STT_MODEL=whisper-1
+STT_MAX_MB=25                             # larger files are skipped
+```
+
+| Where | STT_URL | Model |
+|---|---|---|
+| Your own machine: speaches (faster-whisper), vLLM with a Whisper model, LocalAI | e.g. `http://stt:8000/v1` | e.g. `Systran/faster-whisper-large-v3` |
+| OpenAI | `https://api.openai.com/v1` | `whisper-1`, `gpt-4o-mini-transcribe` |
+| Groq, DeepInfra, Together... | their OpenAI-compatible URL | their Whisper model |
+
+When `STT_URL` is set it is the only speech model used: if it fails, the recording is skipped,
+never sent to another provider. Recordings people upload go straight to it. Audio files on the
+web are fetched by the crawler first, under its rules ([crawler.md](crawler.md)), and only the
+bytes are sent to the model.
+
+**YouTube.** Search reads a video from its watch page (title, channel, date and full
+description, chapters included), which YouTube's robots.txt allows. It does not download
+captions or audio from YouTube: robots.txt disallows the caption addresses, and YouTube's terms
+forbid downloading its content. To make your own videos searchable word for word, upload the
+video or audio files you already have; your speech-to-text model transcribes them.
 
 ## Score cutoffs: check them for your embedding model
 

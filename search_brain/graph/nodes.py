@@ -556,6 +556,23 @@ async def set_node_status(qa_id: str, status: str, superseded_by: Optional[str] 
     return res.endswith("1")
 
 
+async def withdraw_source(url: str) -> int:
+    """A web page now asks not to be indexed (meta robots noindex): what was kept from it leaves
+    retrieval (status 'withdrawn', valid_to closed, dense points dropped). Only public web
+    knowledge is touched, never a company's own. Returns how many nodes were withdrawn."""
+    pool = await get_pool()
+    rows = await pool.fetch(
+        "SELECT qa_id::text AS id FROM sb_qa_nodes WHERE source_url = $1 AND status = 'active' "
+        "AND visibility = 'public'", url)
+    n = 0
+    for r in rows:
+        if await set_node_status(r["id"], "withdrawn"):
+            n += 1
+    if n:
+        logger.info(f"withdrew {n} node(s) of {url}: the page now asks not to be indexed")
+    return n
+
+
 async def prune_expired(hard: bool = True) -> dict[str, Any]:
     """Remove time-sensitive nodes past their valid_to TTL so stale ephemera (yesterday's schedule,
     last hour's scores) don't bloat the graph — a smaller graph means less storage, faster ANN, and

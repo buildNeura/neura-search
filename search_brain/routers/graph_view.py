@@ -1915,7 +1915,7 @@ async def graph_deep_research(
             if plan is None:
                 # soft upsell rides alongside the free extractive answer (never blocks it)
                 yield "data: " + json.dumps({"type": "upsell",
-                    "text": "Want it explained and cross-checked? Deep research on a paid plan writes a synthesised, cited answer and digs again if the first pass falls short."}) + "\n\n"
+                    "text": "Want it explained and cross-checked? Deep research writes a synthesised, cited answer and digs again if the first pass falls short. It needs the AI model, which an admin of this install connects."}) + "\n\n"
             yield "data: " + json.dumps({"type": "done"}) + "\n\n"
         except Exception as e:
             yield "data: " + json.dumps({"type": "token", "text": f"Research failed: {e}"}) + "\n\n"
@@ -3606,6 +3606,11 @@ _HTML = """<!doctype html>
       <button id="pfaccount" type="button">Account</button>
       <button id="pfbilling" type="button" style="display:none">People</button>
       <button id="pfteam" type="button">Team / Company</button>
+      <button id="pfskills" type="button">Skills</button>
+      <button id="pffeed" type="button">Team feed</button>
+      <button id="pfforum" type="button">Forum</button>
+      <button id="pfsources" type="button">Data sources</button>
+      <button id="pfadmin" type="button" style="display:none">Admin</button>
       <button id="pfsignout" type="button">Sign out</button>
     </div>
   </div>
@@ -5776,9 +5781,16 @@ function renderProfileLoc(editing){ renderLocRow('pfloc', editing); }
     // the signed-out browser must not keep serving for the previous user's SET location
     if(typeof GEO!=='undefined' && GEO && GEO.source==='profile'){ GEO=null; try{ localStorage.removeItem('sb_geo'); }catch(e){} try{ track(false); }catch(e){} }
     setStat('signed out'); });
-  document.getElementById('pfaccount').addEventListener('click',()=>window.open('/profile','_blank'));
+  document.getElementById('pfaccount').addEventListener('click',()=>window.open('/brain/people/manage','_blank'));
   document.getElementById('pfbilling').addEventListener('click',()=>window.open('/brain/people/manage','_blank'));
-  document.getElementById('pfteam').addEventListener('click',()=>window.open('/team','_blank'));
+  document.getElementById('pfteam').addEventListener('click',()=>window.open('/brain/people/manage#admin','_blank'));
+  document.getElementById('pfskills').addEventListener('click',()=>window.open('/brain/console/skills','_blank'));
+  document.getElementById('pffeed').addEventListener('click',()=>window.open('/brain/console/feed','_blank'));
+  document.getElementById('pfforum').addEventListener('click',()=>window.open('/brain/console/forum','_blank'));
+  document.getElementById('pfsources').addEventListener('click',()=>window.open('/brain/console/sources','_blank'));
+  document.getElementById('pfadmin').addEventListener('click',()=>window.open('/brain/console/admin','_blank'));
+  // Admin is for the operator of this install only; shown each time the menu opens.
+  btn.addEventListener('click',()=>{ const a=document.getElementById('pfadmin'); if(a) a.style.display=(ME&&ME.is_admin)?'':'none'; });
   document.getElementById('upsellbilling').addEventListener('click',()=>{ up.classList.remove('show'); });
   document.addEventListener('click',e=>{ [pop,prof,up].forEach(el=>{ if(el && !el.contains(e.target) && !btn.contains(e.target)) el.classList.remove('show'); }); });
 })();
@@ -6019,7 +6031,7 @@ function renderCollection(){
   const box=document.getElementById('collection'); if(!box) return;
   if(!canLLM()){
     box.innerHTML='<h4>Research collections</h4><div class="collgate">Gather nodes across many searches into one workspace, then <b>view them alone, map their relationships, analyze, chat, compare and open the Analysis Workbench</b> across the set — pure research. It needs the AI model, which an admin of this install connects.'
-      +'<br><button class="nbtn primary" onclick="openUpsell()">See plans</button></div>'; return;
+      +'<br><button class="nbtn primary" onclick="openUpsell()">How to turn it on</button></div>'; return;
   }
   const bar=_collBarHtml();
   // Second-collection picker for a dual Workbench comparison.
@@ -8293,7 +8305,7 @@ function wbNbList(){
 function wbRenderInsights(){
   const rep=wbEl('wbinsreport'); if(!rep) return;
   if(WB.insReport) rep.innerHTML=mdLite(WB.insReport);
-  else if(!WB.insBusy) rep.innerHTML='<div class="wbempty">Generate an AI report that reads all '+WB.ids.length+' selected nodes — themes, agreements, conflicts, gaps, timeline and recommendations. (Costs LLM tokens; paid plans.)</div>';
+  else if(!WB.insBusy) rep.innerHTML='<div class="wbempty">Generate an AI report that reads all '+WB.ids.length+' selected nodes — themes, agreements, conflicts, gaps, timeline and recommendations. (Uses the AI model of this install.)</div>';
 }
 async function wbInsights(){
   if(!canLLM()){ gateLLM(); return; }
