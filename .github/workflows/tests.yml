@@ -1,0 +1,53 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      PGPW: ci-only-not-a-secret
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: search
+          POSTGRES_DB: search
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U search -d search"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4          # the page-script tests run `node --check`
+        with:
+          node-version: "20"
+      - name: Install
+        run: pip install -r search_brain/requirements.txt -c search_brain/constraints.txt pytest pytest-asyncio
+      - name: Tests
+        working-directory: search_brain
+        env:
+          TEST_POSTGRES_URL: postgresql://search:${{ env.PGPW }}@localhost:5432/search
+          TEST_REDIS_URL: redis://localhost:6379
+        run: python -m pytest -q -p no:cacheprovider -W ignore::DeprecationWarning tests/
+
+  install-kit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose file is valid
+        run: touch .env && docker compose config -q
+      - name: Install script parses
+        run: bash -n install.sh

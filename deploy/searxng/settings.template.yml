@@ -1,0 +1,43 @@
+# SearXNG for link discovery. Internal only (reached as http://searxng:8080 on the compose network,
+# never published), so its bot limiter is off. install.sh fills in SECRET_KEY.
+use_default_settings: true
+
+server:
+  secret_key: "__SECRET_KEY__"
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json
+
+engines:
+  - name: bing
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: google
+    disabled: false
+  # Country-targeted Google, used only when Search asks for them by name. The region comes from
+  # where the request leaves: without an outgoing proxy in that country (outgoing.networks, see the
+  # SearXNG docs) they return the same results as plain google, which is harmless.
+  - name: google-gb
+    engine: google
+    shortcut: ggb
+    disabled: true
+  - name: google-in
+    engine: google
+    shortcut: gin
+    disabled: true
+  - name: google-au
+    engine: google
+    shortcut: gau
+    disabled: true
+  - name: google-de
+    engine: google
+    shortcut: gde
+    disabled: true

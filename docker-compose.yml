@@ -1,0 +1,260 @@
+# Neura Search — one machine, one command. Run ./install.sh the first time: it writes .env with
+# generated passwords and keys, then starts everything here. Nothing but Caddy listens publicly.
+#
+# Networks:
+#   app     the search service and its data stores
+#   scrape  Firecrawl, which fetches pages from the open web; it cannot reach the data stores
+#
+# Optional profiles (install.sh sets COMPOSE_PROFILES in .env):
+#   local-models   BGE-M3 embeddings + bge-reranker-v2-m3 on this machine (no account needed)
+#   gpu-llm        a vLLM server for the AI features on an NVIDIA GPU
+# Models are your choice: point EMBED_URL / RERANK_URL / LLM_BASE_URL at anything (docs/models.md).
+
+name: neura-search
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: { search: { condition: service_healthy } }
+    networks: [app]
+    logging: *logging
+
+  search:
+    build: ./search_brain
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TRUSTED_PROXY_HEADER: x-forwarded-for      # Caddy, in front, appends the client address
+      LOGURU_DIAGNOSE: "False"
+      SEARXNG_URL: http://searxng:8080
+      FIRECRAWL_API_URL: http://firecrawl-api:3002
+      QDRANT_URL: http://qdrant:6333
+      MINIO_ENDPOINT: s3:8333
+      MINIO_SECURE: "false"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      qdrant: { condition: service_started }
+      s3: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8003/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks: [app, scrape]
+    logging: *logging
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: search
+      POSTGRES_DB: search
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U search -d search"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [app]
+    logging: *logging
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [app]
+    logging: *logging
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.6
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
+    volumes: [qdrant_data:/qdrant/storage]
+    networks: [app]
+    logging: *logging
+
+  # S3-compatible object storage (archived page text and uploaded files).
+  s3:
+    image: chrislusf/seaweedfs:3.97
+    restart: unless-stopped
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
+    volumes:
+      - s3_data:/data
+      - ./deploy/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    networks: [app]
+    logging: *logging
+
+  # Optional: embeddings (BAAI/bge-m3, 1024-dim) and reranking on this machine (x86-64 images).
+  embed:
+    profiles: [local-models]
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
+    restart: unless-stopped
+    command: ["--model-id", "BAAI/bge-m3", "--max-client-batch-size", "32"]
+    volumes: [models:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:80/health || wget -qO- http://localhost:80/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 120s
+    networks: [app]
+    logging: *logging
+
+  rerank:
+    profiles: [local-models]
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
+    restart: unless-stopped
+    command: ["--model-id", "BAAI/bge-reranker-v2-m3"]
+    volumes: [models:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:80/health || wget -qO- http://localhost:80/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 120s
+    networks: [app]
+    logging: *logging
+
+  searxng:
+    image: searxng/searxng:latest
+    restart: unless-stopped
+    environment:
+      SEARXNG_BASE_URL: http://searxng:8080/
+    volumes:
+      - ./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    networks: [scrape]          # it fetches from the internet, so it is kept away from the data stores
+    logging: *logging
+
+  # --- Firecrawl: pages from the open web become text. Isolated on the scrape network. ---
+  firecrawl-api:
+    build:
+      context: https://github.com/firecrawl/firecrawl.git#a45a11d55203fc99a0e09eb2ac06ca825d1b9c2e:apps/api
+    restart: unless-stopped
+    command: ["node", "dist/src/harness.js", "--start-docker"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3002
+      EXTRACT_WORKER_PORT: 3004
+      WORKER_PORT: 3005
+      REDIS_URL: redis://firecrawl-redis:6379
+      REDIS_RATE_LIMIT_URL: redis://firecrawl-redis:6379
+      PLAYWRIGHT_MICROSERVICE_URL: http://firecrawl-playwright:3000/scrape
+      NUQ_RABBITMQ_URL: amqp://firecrawl-rabbitmq:5672
+      POSTGRES_HOST: firecrawl-postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${FIRECRAWL_POSTGRES_PASSWORD}
+      BULL_AUTH_KEY: ${FIRECRAWL_BULL_AUTH_KEY}
+      USE_DB_AUTHENTICATION: "false"
+      NUM_WORKERS_PER_QUEUE: 2
+      CRAWL_CONCURRENT_REQUESTS: 4
+      MAX_CONCURRENT_JOBS: 2
+      BROWSER_POOL_SIZE: 2
+      ENV: local
+    depends_on:
+      firecrawl-redis: { condition: service_started }
+      firecrawl-playwright: { condition: service_started }
+      firecrawl-rabbitmq: { condition: service_healthy }
+      firecrawl-postgres: { condition: service_started }
+    ulimits: { nofile: { soft: 65535, hard: 65535 } }
+    networks: [scrape]
+    logging: *logging
+
+  firecrawl-playwright:
+    build:
+      context: .
+      dockerfile: deploy/firecrawl-playwright/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      BLOCK_MEDIA: "true"
+      MAX_CONCURRENT_PAGES: 2
+    tmpfs: ["/tmp/.cache:noexec,nosuid,size=512m"]
+    networks: [scrape]
+    logging: *logging
+
+  firecrawl-redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    networks: [scrape]
+    logging: *logging
+
+  firecrawl-rabbitmq:
+    image: rabbitmq:3.13-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_ERLANG_COOKIE: ${FIRECRAWL_RABBITMQ_COOKIE}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [scrape]
+    logging: *logging
+
+  firecrawl-postgres:
+    build:
+      context: https://github.com/firecrawl/firecrawl.git#a45a11d55203fc99a0e09eb2ac06ca825d1b9c2e:apps/nuq-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${FIRECRAWL_POSTGRES_PASSWORD}
+    volumes: [firecrawl_postgres_data:/var/lib/postgresql/data]
+    networks: [scrape]
+    logging: *logging
+
+  # --- Optional: your own LLM on an NVIDIA GPU (docker compose --profile gpu-llm up -d) ---
+  vllm:
+    profiles: [gpu-llm]
+    image: vllm/vllm-openai:latest
+    restart: unless-stopped
+    command: ["--model", "${LLM_MODEL}", "--served-model-name", "${LLM_MODEL}", "--max-model-len", "32768"]
+    volumes: [models:/root/.cache/huggingface]
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+    networks: [app]
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  redis_data:
+  qdrant_data:
+  s3_data:
+  models:
+  firecrawl_postgres_data:
+
+networks:
+  app:
+  scrape:

@@ -1,0 +1,212 @@
+[
+ {
+  "q": "Accounting, tax, and audit",
+  "n": 10,
+  "top_cos": 0.614,
+  "returned_chars": 4719,
+  "est_tokens": 1179,
+  "top_label": "Tax vs Audit Core Difference",
+  "top_src": "https://jindal.utdallas.edu/blog/tax-vs-audit-a-qa-with-bs-in-accounting-program-director-john-barde",
+  "top_answer_chars": 729
+ },
+ {
+  "q": "best espresso grind size for a moka pot",
+  "n": 10,
+  "top_cos": 0.713,
+  "returned_chars": 4431,
+  "est_tokens": 1107,
+  "top_label": "Moka pot grind size",
+  "top_src": "https://aerialresupplycoffee.com/blogs/the-resupply-blog/the-best-grind-size-for-moka-pot-coffee",
+  "top_answer_chars": 545
+ },
+ {
+  "q": "Compliance",
+  "n": 10,
+  "top_cos": 0.6497,
+  "returned_chars": 4322,
+  "est_tokens": 1080,
+  "top_label": "Meaning of 'In Compliance'",
+  "top_src": "https://www.capptions.com/blog/what-does-compliance-mean",
+  "top_answer_chars": 356
+ },
+ {
+  "q": "granular activated carbon and ion exchange PFAS removal",
+  "n": 10,
+  "top_cos": 0.7303,
+  "returned_chars": 5192,
+  "est_tokens": 1298,
+  "top_label": "IX vs. GAC",
+  "top_src": "https://www.purolite.com/index/core-technologies/industry/potable---groundwater/pfas-removal-with-re",
+  "top_answer_chars": 416
+ },
+ {
+  "q": "Healthcare administration",
+  "n": 10,
+  "top_cos": 0.734,
+  "returned_chars": 5604,
+  "est_tokens": 1401,
+  "top_label": "Healthcare Administration",
+  "top_src": "https://www.healthcareadministrationedu.org/what-is-health-and-medical-administration",
+  "top_answer_chars": 547
+ },
+ {
+  "q": "heat-activated persulfate PFAS degradation",
+  "n": 10,
+  "top_cos": 0.581,
+  "returned_chars": 5668,
+  "est_tokens": 1417,
+  "top_label": "PFAS degradation mechanism",
+  "top_src": "https://www.nature.com/articles/s41545-025-00457-3",
+  "top_answer_chars": 452
+ },
+ {
+  "q": "how does a pressure cooker cook food faster",
+  "n": 10,
+  "top_cos": 0.7568,
+  "returned_chars": 5655,
+  "est_tokens": 1413,
+  "top_label": "Pressure cooking speed",
+  "top_src": "https://www.exploratorium.edu/food/pressure-cooking",
+  "top_answer_chars": 725
+ },
+ {
+  "q": "how do tidal turbines generate electricity underwater",
+  "n": 10,
+  "top_cos": 0.356,
+  "returned_chars": 5888,
+  "est_tokens": 1472,
+  "top_label": "How is Solar Energy Converted into Electricity",
+  "top_src": "https://www.youtube.com/watch?v=g4AJgh552v8",
+  "top_answer_chars": 1190
+ },
+ {
+  "q": "hyderabad to ottawa cheap flights",
+  "n": 10,
+  "top_cos": 0.8062,
+  "returned_chars": 11066,
+  "est_tokens": 2766,
+  "top_label": "C$ 843+ Cheap Flights from Hyderabad to Ottawa",
+  "top_src": "https://www.cheapflights.ca/flights-to-Ottawa/Hyderabad/",
+  "top_answer_chars": 1091
+ },
+ {
+  "q": "hydrothermal alkaline treatment HALT of PFAS in AFFF",
+  "n": 10,
+  "top_cos": 0.6803,
+  "returned_chars": 6059,
+  "est_tokens": 1514,
+  "top_label": "HALT Mechanism",
+  "top_src": "https://serdp-estcp.mil/projects/details/a4c6918a-fe3b-43d2-95cb-fa3dfa3a50a2/hydrothermal-alkaline-",
+  "top_answer_chars": 679
+ },
+ {
+  "q": "mechanochemical ball milling destruction of PFAS",
+  "n": 10,
+  "top_cos": 0.7873,
+  "returned_chars": 5990,
+  "est_tokens": 1497,
+  "top_label": "Mechanochemical advantages",
+  "top_src": "https://pubs.rsc.org/en/content/articlehtml/2026/mr/d5mr00111k",
+  "top_answer_chars": 561
+ },
+ {
+  "q": "palladium catalytic hydrodefluorination of PFAS",
+  "n": 10,
+  "top_cos": 0.7401,
+  "returned_chars": 5454,
+  "est_tokens": 1363,
+  "top_label": "H2-MCfR mechanism",
+  "top_src": "https://serdp-estcp.mil/projects/details/eb7e47e5-596c-47c6-960a-e9ad515d3aaa",
+  "top_answer_chars": 657
+ },
+ {
+  "q": "plasma treatment of PFAS in water",
+  "n": 10,
+  "top_cos": 0.6346,
+  "returned_chars": 5622,
+  "est_tokens": 1405,
+  "top_label": "Review scope",
+  "top_src": "https://www.nature.com/articles/s41545-025-00457-3",
+  "top_answer_chars": 578
+ },
+ {
+  "q": "Scope smoke role-scoped finding",
+  "n": 10,
+  "top_cos": 0.316,
+  "returned_chars": 4821,
+  "est_tokens": 1205,
+  "top_label": "Compliance responsibility distribution",
+  "top_src": "https://www.sanctionscanner.com/knowledge-base/compliance-1092",
+  "top_answer_chars": 660
+ },
+ {
+  "q": "sonolysis ultrasound PFAS degradation",
+  "n": 10,
+  "top_cos": 0.7357,
+  "returned_chars": 5206,
+  "est_tokens": 1301,
+  "top_label": "Cavitation mechanism",
+  "top_src": "https://www.frontiersin.org/journals/environmental-science/articles/10.3389/fenvs.2025.1746525/full",
+  "top_answer_chars": 660
+ },
+ {
+  "q": "supercritical water oxidation of PFAS",
+  "n": 10,
+  "top_cos": 0.6931,
+  "returned_chars": 5722,
+  "est_tokens": 1430,
+  "top_label": "Key Resources",
+  "top_src": "https://www.enviro.wiki/index.php?title=Supercritical_Water_Oxidation_%28SCWO%29",
+  "top_answer_chars": 570
+ },
+ {
+  "q": "TiO2 photocatalysis PFAS degradation",
+  "n": 10,
+  "top_cos": 0.616,
+  "returned_chars": 5377,
+  "est_tokens": 1344,
+  "top_label": "PFAS degradation mechanism",
+  "top_src": "https://www.nature.com/articles/s41545-025-00457-3",
+  "top_answer_chars": 452
+ },
+ {
+  "q": "todays fifa game",
+  "n": 10,
+  "top_cos": 0.5493,
+  "returned_chars": 3004,
+  "est_tokens": 751,
+  "top_label": "Bosnia vs Qatar",
+  "top_src": "https://www.espn.com/soccer/schedule/_/league/fifa.world",
+  "top_answer_chars": 288
+ },
+ {
+  "q": "what are the carbon credit verification standards for mangrove blue carbon projects",
+  "n": 10,
+  "top_cos": 0.3023,
+  "returned_chars": 2769,
+  "est_tokens": 692,
+  "top_label": "Glebe Trotters",
+  "top_src": "https://glebetrotters.com/?srsltid=AfmBOoro2oeQAUcjy72hDk3SUSGmaaDpmDdN1n5zwpnixaR2DXfNVIF6",
+  "top_answer_chars": 111
+ },
+ {
+  "q": "zzqq_nonexistent_term_xyz_998877",
+  "n": 10,
+  "top_cos": 0.4792,
+  "returned_chars": 4219,
+  "est_tokens": 1054,
+  "top_label": "Nonexistent data",
+  "top_src": "https://www.dictionary.com/browse/nonexistent",
+  "top_answer_chars": 363
+ },
+ {
+  "q": "zzz nonexistent topic qwerty 12345",
+  "n": 10,
+  "top_cos": 0.397,
+  "returned_chars": 4194,
+  "est_tokens": 1048,
+  "top_label": "Definition",
+  "top_src": "https://www.vocabulary.com/dictionary/nonexistent",
+  "top_answer_chars": 498
+ }
+]

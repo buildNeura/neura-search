@@ -1,0 +1,18 @@
+# Public entry point. Caddy gets and renews the TLS certificate for SITE_ADDRESS automatically
+# (use a plain http:// address only for a local try-out). It appends the client's address to
+# X-Forwarded-For, which is why the search service runs with TRUSTED_PROXY_HEADER=x-forwarded-for.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 20MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	@root path /
+	redir @root /brain/graph/view
+	reverse_proxy search:8003
+}
