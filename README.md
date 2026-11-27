@@ -1,14 +1,23 @@
 # Neura Search
 
-A search engine and company brain you run on your own machines. It indexes the public web
-on demand and your company's own knowledge (documents, email, tickets, posts), keeps them in
-one permission-aware graph, and serves them to people through a web interface and to AI agents
-through MCP and a REST API.
+An open research library your organisation runs itself. Your crawlers read the public web, your
+people add their research, and your company's own knowledge (documents, email, tickets, posts)
+sits beside both, in one cited, permission-aware index. Every answer points to its sources, and
+every finding someone confirms stays for the next person. People use it in the browser; AI
+agents use it through MCP and a REST API.
 
-Built by Karthik Ramalingam at Neura. Released under the AGPL-3.0.
+It is two things in one install: a research library of the web and of your staff's research, and
+a company brain that only your people can see.
+
+Free software under the AGPL-3.0, built by Karthik Ramalingam. Nothing here is sold: you run it,
+and the index is yours.
 
 ## What it does
 
+- **Your own crawler.** Give the bots links, sitemaps or any text with links in it, and say how
+  far to go. They read the sites politely (robots.txt obeyed, one request per site per second,
+  however many bots run) and every page becomes cited knowledge. One machine or a fleet: you
+  choose ([docs/crawler.md](docs/crawler.md)).
 - **Search that grows.** A query the index cannot answer well is looked up on the live web
   (through your own SearXNG), the pages are read (through your own Firecrawl), and the result
   becomes permanent, cited knowledge.
@@ -19,7 +28,10 @@ Built by Karthik Ramalingam at Neura. Released under the AGPL-3.0.
   honest misses: when nothing relevant exists, it says so instead of guessing.
 - **For agents.** Two MCP servers (research, and fast lookup) with OAuth 2.1, and REST twins of
   every tool, for Claude, ChatGPT or your own agents.
-- **Analysis.** A statistical workbench over search results and uploaded datasets.
+- **Research tools.** Reason over a set of results, chat with the brain, collect findings across
+  searches, and analyse them in a statistical workbench with charts and generated insights.
+- **Recordings.** Meetings, calls and videos you upload become searchable through the
+  speech-to-text model you choose.
 - **Skills.** Turns the procedural knowledge in the graph into versioned, cited step-by-step
   procedures.
 
@@ -34,7 +46,7 @@ Built by Karthik Ramalingam at Neura. Released under the AGPL-3.0.
 | Object storage | SeaweedFS (S3-compatible) |
 | Web discovery | SearXNG |
 | Page reading | Firecrawl, built from a pinned upstream commit plus two small patches of ours ([third_party/firecrawl](third_party/firecrawl/README.md)) |
-| Crawler | NeuraSearchBot: names itself, obeys robots.txt, keeps each site's pace, and takes no for an answer ([docs/crawler.md](docs/crawler.md)) |
+| Crawler | NeuraSearchBot: goes where you send it, names itself, obeys robots.txt, keeps each site's pace however many bots run, and takes no for an answer ([docs/crawler.md](docs/crawler.md)) |
 | Front door | Caddy, with automatic TLS |
 | **Models** | **Yours.** Any embedding model (required), reranker and chat model over the OpenAI- and Cohere-style APIs, or the bundled open models. See [docs/models.md](docs/models.md) |
 
@@ -65,11 +77,28 @@ password). For a local try-out, give `http://localhost:8080` as the address.
 - **Agents:** connect `https://your.domain/brain/mcp` in any MCP client; it walks you through
   sign-in and consent. Each member lists and revokes connected apps and API keys on their
   account page.
-- **Crawler:** set `CRAWLER_CONTACT` in `.env` so site owners can reach you; it is shown on
-  `https://your.domain/bot`. How the crawler behaves: [docs/crawler.md](docs/crawler.md).
+- **Crawler:** give the bots somewhere to start on the Crawler page
+  (`https://your.domain/brain/crawl/manage`) or with
+  `docker compose exec search python -m crawl_cli add https://www.example.com/`. You choose how
+  far they go, how many bots run, and on which machines; more crawler processes:
+  `docker compose --profile crawler up -d --scale crawler=3`. Set `CRAWLER_CONTACT` in `.env` so
+  site owners can reach you; it is shown on `https://your.domain/bot`. Details:
+  [docs/crawler.md](docs/crawler.md).
 - **Backups:** back up `.env` and the Docker volumes (`postgres_data` above all).
 - **Growing:** [docs/scaling.md](docs/scaling.md) is our hardware plan from one machine to 10
   billion pages on rented Hetzner servers.
+- **Developers:** MCP, the REST API, API keys, the website search box and the operator API:
+  [docs/developers.md](docs/developers.md).
+
+## Example: 10 billion pages on $5,000 a month
+
+[docs/example-10b-pages.md](docs/example-10b-pages.md) works through one company running Neura
+Search over 10 billion web pages and its own knowledge: 35 rented Hetzner machines, about $4,520
+a month at July 2026 prices, filled over two to three years, for a few thousand staff making up
+to 5 million searches a month. It shows where every machine goes, what each saving costs you,
+and what is not included (the people who run the machines, above all). It is an estimate: nobody
+has run Neura Search at that size, and it depends on changes listed there that are not in this
+release yet.
 
 ## Status
 
@@ -82,8 +111,12 @@ This is a working codebase released as-is, not a hosted product. What has been c
   independent adversarial review, with a test for every finding
   ([docs/design/accounts-and-access.md](docs/design/accounts-and-access.md)).
 - The crawler's rules (robots.txt, pace, back-off, refusals, its own name on every request),
-  with each safeguard broken on purpose once to prove a test catches it.
-- About 230 automated tests, run on every change.
+  with each safeguard broken on purpose once to prove a test catches it; and the shared to-do
+  list and per-site clock, with two crawler processes run against one database to show each
+  site still gets one request per interval. An independent adversarial review found 16
+  problems in the crawler; all are fixed and pinned by tests
+  ([docs/design/crawler-fleet.md](docs/design/crawler-fleet.md)).
+- About 340 automated tests, run on every change.
 
 What has not: retuning the score cutoffs for models other than Voyage voyage-4, the bundled
 BGE-M3 included (see [docs/models.md](docs/models.md)), and running at the sizes in
