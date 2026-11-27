@@ -18,6 +18,7 @@ from config import get_settings
 from database import init_db, close_db
 from clients import qdrant_client, minio_client
 from routers import search as search_router
+from routers import bot_info as bot_info_router
 from routers import nodes as nodes_router
 from routers import graph_view as graph_router
 from routers import ingest as ingest_router
@@ -288,6 +289,7 @@ app.include_router(mcp_spy_router.router)          # POST /brain/spy/mcp (fast-l
 app.include_router(dev_api_router.router)          # /brain/v1/* REST + API keys + admin card
 app.include_router(auth_session_router.router)     # /brain/auth/* sign-in, sign-out, set-password
 app.include_router(people_router.router)           # /brain/people/* company people admin
+app.include_router(bot_info_router.router)         # /bot — what our crawler is and how to stop it
 app.include_router(skills_router.router)           # /brain/skills* — executable-procedure layer
 app.include_router(connectors_router.router)       # /brain/connectors* — standing external syncs
 app.include_router(posts_router.router)            # /brain/posts + comments/reactions (social layer)

@@ -135,8 +135,8 @@ _DISCOVER_MEMO: dict[tuple, tuple[float, list[dict[str, Any]], int]] = {}
 _DISCOVER_INFLIGHT: dict[tuple, tuple[Any, int]] = {}
 _DISCOVER_MEMO_TTL = 90.0
 
-# How long the fan-out waits for ALL sources. SearXNG lands ~2s and google ~0.5s; the browser
-# rung renders in ~5s, and a cold search should not be paced by its slowest optional source.
+# How long the fan-out waits for its sources. SearXNG lands in ~2s; a cold search should not be
+# paced by a slow source.
 FANOUT_DEADLINE_S = 6.0
 
 # Last-seen engine failures, keyed by query prefix. Small and best-effort — this exists to get
@@ -249,33 +249,18 @@ async def _discover_raw(query: str, max_results: int | None = None,
     # intends to pay for is just an unbilled surprise: measured live the day it was removed, a
     # single cold query spent 3982ms in the serper leg AND billed for it. The bad-window case
     # now degrades to thin discovery, which the grow already reports honestly, rather than to a
-    # provider we are not on. (Google-via-headless-browser was tested and rejected 2026-07-23 —
-    # it serves an anti-bot interstitial to our render tier too.)
+    # provider we are not on. Nothing here reads a search engine's result pages directly: that
+    # breaks the engines' terms, and this project's bots only fetch what robots.txt allows.
     import time as _t
     _t0 = _t.monotonic()
-    # FAN OUT TO EVERY SOURCE AT ONCE. SearXNG alone was the whole pool, and its own
-    # `unresponsive_engines` shows brave rate-limited and startpage CAPTCHA'd on essentially
-    # every call — so a "discovery" was usually DuckDuckGo by itself, ~15-20 candidates for 10
-    # slots. That is why result tails were padding: there was nothing better to promote.
-    #
-    # Parallel, so wall time is the SLOWEST source rather than their sum, and each fails closed
-    # independently — a dead source costs its own yield and nothing else.
+    # Sources run in parallel, so wall time is the SLOWEST source rather than their sum, and each
+    # fails closed independently — a dead source costs its own yield and nothing else.
     _srcs: dict[str, "_aio.Task"] = {
         "searxng": _aio.create_task(_discover_searxng(query, k, cfg, country=country, lean=True)),
     }
-    try:
-        from clients import serp_google as _sg
-        _srcs["google"] = _aio.create_task(_sg.fetch(query, limit=max(10, k // 2)))
-    except Exception:
-        pass
-    try:
-        from clients import serp_browser as _sb
-        _srcs["browser"] = _aio.create_task(_sb.fetch_all(query, limit_per_engine=max(10, k // 2)))
-    except Exception:
-        pass
 
-    # A deadline, not a per-source timeout: the browser rung renders in ~5s and must not decide
-    # how long a cold search takes. Whatever has landed is what we use; stragglers are cancelled.
+    # A deadline, not a per-source timeout: whatever has landed is what we use; stragglers are
+    # cancelled.
     _done, _pending = await _aio.wait(set(_srcs.values()), timeout=FANOUT_DEADLINE_S)
     for _t_pending in _pending:
         _t_pending.cancel()
@@ -375,11 +360,9 @@ async def _discover_site(site_url: str, k: int, cfg: dict, country: str = "") ->
     return merged[:max(k, len(own))]
 
 
-# Country-targeted google variants defined in searxng/settings.yml (disabled there, invoked
-# explicitly): each rides a mobile proxy pool exiting in that country, so Google's
-# geo-bias matches the SEARCHING USER. Countries not listed fall back to the default mix, whose
-# `google` engine is pinned to the CA pool (majority user base; the US pool exits on hosting ASNs
-# that Google CAPTCHAs, so US rides CA too). Keep in sync with the settings.yml engine list.
+# Country-targeted google variants defined in deploy/searxng/settings.template.yml (disabled
+# there, invoked explicitly by name for a searching user in that country). Countries not listed
+# fall back to the default mix. Keep in sync with the template's engine list.
 # Hyphen names: the 2026.6 searxng image refuses engine names containing "_".
 _PROXIED_GOOGLE_CC = {"gb": "google-gb", "in": "google-in",
                       "au": "google-au", "de": "google-de"}

@@ -32,6 +32,12 @@ else
   esac
   case "${PUBLIC_URL#*://}" in */*) fail "Give only the address, without a path." ;; esac
 
+  say "How can a website owner reach you about this install's crawler? (optional)"
+  echo "  An email address or a web page. It is shown on ${PUBLIC_URL}/bot, the page the crawler's"
+  echo "  User-Agent links to. Enter to leave it empty."
+  read -r -p "Contact: " CRAWLER_CONTACT
+  case "$CRAWLER_CONTACT" in *'$'*|*'"'*|*"'"*|*'`'*) fail "The contact cannot contain \$, quotes or backticks." ;; esac
+
   say "Embedding model (required): turns text into vectors so search finds by meaning."
   echo "  1) Run BGE-M3 on this machine, plus a reranker (no account; downloads ~4.5 GB; x86-64 only)"
   echo "  2) Connect your own: any OpenAI-compatible embeddings API (OpenAI, Azure, Ollama, vLLM...)"
@@ -95,6 +101,9 @@ LLM_API_KEY=
 LLM_MODEL=${LLM_MODEL}
 # OpenStreetMap geocoding needs a User-Agent naming your install and a contact address.
 GEO_NOMINATIM_UA=
+# The crawler (docs/crawler.md): who site owners can contact, and its pace per site.
+CRAWLER_CONTACT=${CRAWLER_CONTACT}
+CRAWL_MIN_INTERVAL_SECONDS=1
 EOF
   chmod 600 .env
   say "Wrote .env with generated passwords and keys."

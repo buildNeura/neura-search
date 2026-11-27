@@ -288,15 +288,13 @@ class Settings(BaseSettings):
     firecrawl_api_key: str = ""      # self-hosted needs none; set for hosted firecrawl.dev
     # NOTE: scraping is self-hosted Firecrawl ONLY — completely free / in-house.
 
-    # --- Residential proxy for the no-browser impersonate tier (ladder rung 4) ---
-    # SAME proxy creds the firecrawl-playwright render tier uses (FIRECRAWL_PROXY_*). When set,
-    # the curl_cffi TLS-impersonation fetch can run THROUGH a home IP without spending a browser
-    # render — beating IP-reputation gating for proxy bandwidth only. Blank => rung 4 is skipped
-    # (impersonation stays datacenter-only), so this stays dormant until the creds are provided.
-    firecrawl_proxy_server: str = ""       # e.g. http://proxy.example.com:10001
-    firecrawl_proxy_username: str = ""     # bare login; any baked-in __cr./__sessid. is stripped
-    firecrawl_proxy_password: str = ""
-    firecrawl_proxy_default_cc: str = "ca" # CA coverage is solid on this account; US targeting is flaky
+    # --- The bot (crawl_policy.py, docs/crawler.md) ---
+    # At most one request to any one site per this many seconds; a site's robots.txt Crawl-delay
+    # makes it longer, never shorter.
+    crawl_min_interval_seconds: float = 1.0
+    # How a site owner reaches whoever runs this install (an email address or a web page), shown
+    # on the /bot page the User-Agent links to. Blank: the page says the operator gave none.
+    crawler_contact: str = ""
 
     class Config:
         env_file = ".env"
@@ -363,13 +361,6 @@ class Settings(BaseSettings):
 @lru_cache()
 def get_settings() -> Settings:
     return Settings()
-
-
-def crawler_user_agent(purpose: str) -> str:
-    """User-Agent for our outbound fetches: names the software and, when set, this install's URL,
-    so a site owner can tell who is fetching. Never a person's email."""
-    base = get_settings().public_base
-    return f"NeuraSearch/1.0 (+{base or 'self-hosted'}; {purpose})"
 
 
 # Values that ship in examples or older defaults. A secret equal to one of these is no secret.

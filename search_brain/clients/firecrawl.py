@@ -1,38 +1,27 @@
 """
-Firecrawl scraper client — the crawler's raw-page engine.
+Firecrawl client: the page reader. Firecrawl (self-hosted, firecrawl-api:3002) turns each page
+into clean markdown (+ html + metadata), which we archive in sb_sources/sb_source_chunks and
+split into knowledge. A key is sent only if configured (hosted firecrawl.dev).
 
-Tavily DISCOVERS candidate URLs; Firecrawl SCRAPES each one's full page into clean
-markdown (+ html + metadata) which we (a) archive raw in sb_sources/sb_source_chunks and
-(b) feed to the LLM for Q&A extraction. Self-hosted Firecrawl (firecrawl-api:3002) needs
-no key; a key is sent if configured (hosted firecrawl.dev). Mirrors the manager's
-browser_utils._firecrawl_scrape request shape.
+Every fetch goes through crawl_policy first: robots.txt obeyed, the site's pace kept, and our
+own User-Agent sent through Firecrawl to the site. Two tiers: a plain fetch, then a browser
+render only for pages that need JavaScript to show their content. A site that refuses (an
+anti-bot wall, 401, 403, 429, 503) is left alone; nothing here works around a refusal.
 """
 from __future__ import annotations
 
 import asyncio
-import ipaddress
 import re
-import socket
 from typing import Any, Optional
-from urllib.parse import urlsplit, urljoin, quote
+from urllib.parse import urlsplit, urljoin
 
 import httpx
 from loguru import logger
 
-import scraping_profiles as profiles
+import crawl_policy
 from config import get_settings
 
 settings = get_settings()
-
-# TLS/JA3 + HTTP2 browser impersonation for the direct-fetch tier. Many sites block plain HTTP
-# clients purely on their transport fingerprint (before any HTML) — a JA3-matched client passes
-# where httpx is blocked, with no browser/proxy cost. Guarded import: falls back to httpx if absent.
-try:
-    from curl_cffi.requests import AsyncSession as _CurlAsyncSession  # type: ignore
-    _CURL_IMPERSONATE = "chrome"   # latest Chrome JA3/HTTP2 profile
-except Exception:                  # pragma: no cover
-    _CurlAsyncSession = None
-    _CURL_IMPERSONATE = ""
 
 _IMG_TAG = re.compile(r"<img\b[^>]*?\bsrc=[\"']([^\"']+)[\"']", re.I)
 _IMG_BAD = ("data:", "blob:", ".svg", "sprite", "icon", "logo", "avatar", "1x1", "pixel", "spacer", "tracking")
@@ -176,13 +165,18 @@ def available() -> bool:
     return bool(settings.firecrawl_api_url)
 
 
-# Markers that mean the fetch returned an anti-bot / block / consent wall, not the article — so we
-# DON'T archive or reason over the garbage. Kept short and high-precision.
+# Markers that mean the site refused the bot (an anti-bot or block wall), not the article — so we
+# neither archive the wall nor try again another way. Kept short and high-precision.
 _BLOCK_MARKERS = (
     "access denied", "permission to access", "you don't have permission", "request blocked",
-    "are you a robot", "verify you are human", "enable javascript", "captcha", "cloudflare",
+    "are you a robot", "verify you are human", "captcha", "cloudflare",
     "403 forbidden", "attention required",
 )
+# "Enable JavaScript" is not a refusal: the page builds itself in the browser, so it is rendered.
+_NEEDS_JS_MARKERS = ("enable javascript",)
+# Answers that mean no: leave the page alone (429 and 503 also slow the bot on that site).
+_REFUSED_STATUS = frozenset({401, 403, 429, 503})
+_GONE_STATUS = frozenset({404, 410})
 
 
 _MD_LINK_RE = re.compile(r"\[[^\]]*\]\([^)]*\)")
@@ -207,8 +201,8 @@ def _contentless(md: str) -> bool:
     at least 2.3% of their text (median 69%), while the nav shell retained 0.4% and contained
     no sentence anywhere. An earlier cut used a link-density test alone and flagged oilprice,
     agentadvice and followalice — all of which are link-heavy AND real, and all of which had
-    produced good paragraph tiles. Escalating those would have burned proxy spend to re-fetch
-    pages we already had. False positives here cost money, so the bar stays where the data is.
+    produced good paragraph tiles. Escalating those would have spent browser renders (and the
+    sites' bandwidth) re-fetching pages we already had, so the bar stays where the data is.
     """
     t = (md or "").strip()
     if not t:
@@ -223,39 +217,49 @@ def _contentless(md: str) -> bool:
 def _looks_blocked(md: str) -> bool:
     """Not real content: an anti-bot/consent wall, a stub, or a nav-only shell.
 
-    Both callers do the right thing with the new case. After the fast tier it means ESCALATE
-    to the proxied browser render (which is what carboncredits.com needed and never got);
-    after the browser tier it means skip without archiving. Neither path strikes the domain —
-    striking still requires real anti-bot vocabulary, so this cannot be used to suppress a
-    legitimate site by pointing thin URLs at it.
+    After the plain fetch, a stub or a shell means RENDER (the page needs JavaScript, which is
+    what carboncredits.com needed and never got) and a wall means stop (see _refused); after
+    the render it means skip without archiving. Only a wall strikes the domain, and striking
+    requires real anti-bot vocabulary, so this cannot be used to suppress a legitimate site by
+    pointing thin URLs at it.
     """
     t = (md or "").strip()
     if len(t) < 250:                       # too thin to be a real article
         return True
     head = t[:600].lower()
-    if any(m in head for m in _BLOCK_MARKERS):
+    if any(m in head for m in _BLOCK_MARKERS + _NEEDS_JS_MARKERS):
         return True
     return _contentless(t)
 
 
-_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
+def _wall(md: str) -> bool:
+    """The text is the site's refusal page (anti-bot vocabulary near the top)."""
+    head = (md or "").strip()[:600].lower()
+    return any(m in head for m in _BLOCK_MARKERS)
 
 
-def _html_title(html: str) -> str:
-    """Best-effort <title> from raw HTML (for the impersonated-fetch path, which has no metadata)."""
-    m = _TITLE_RE.search(html or "")
-    return re.sub(r"\s+", " ", m.group(1)).strip()[:200] if m else ""
+def _status(page: Optional[dict]) -> Optional[int]:
+    try:
+        return int((page or {}).get("status") or 0) or None
+    except (TypeError, ValueError):
+        return None
+
+
+def _refused(page: Optional[dict]) -> bool:
+    """The site said no to the bot: a refusing status or a wall. Not retried in any other way."""
+    if not page:
+        return False
+    return _status(page) in _REFUSED_STATUS or _wall(page.get("markdown") or "")
 
 
 # --- F9: per-domain RUNG MEMORY --------------------------------------------------------------
-# The escalation ladder re-learns every domain from scratch on every URL: a hard site burns a free
-# tier-1 attempt (1-6s) before escalating, and a HOPELESS site (both tiers fail) pays the
-# residential-proxy render again on every retry. Remember the outcome per REGISTRABLE HOST:
-#   'proxy'        → tier-1 is known-doomed here: skip straight to the proxied browser (latency +
-#                    firecrawl-fetch capacity win; tier-1 was free). Re-probed after PROXY_TTL so a
-#                    site that unblocks falls back to the free tier.
-#   'hard_blocked' → BOTH tiers failed recently: short-circuit None for BLOCK_TTL — this is the
-#                    actual money saver (no repeat proxy spend on hopeless domains).
+# Without memory the ladder re-learns every domain on every URL: a JavaScript site costs a doomed
+# plain fetch (1-6s) before its render, and a site that refuses the bot is asked again and again.
+# Remember the outcome per host:
+#   'render'       → the plain fetch only gets a JavaScript shell here: render straight away.
+#                    Re-probed after RENDER_TTL so a site that changes falls back to the plain fetch.
+#   'hard_blocked' → the site refused the bot (a wall) at least twice: leave it alone for
+#                    BLOCK_TTL instead of asking again.
 # Small PG table (survives deploys) + bounded in-process cache (one PK lookup per scrape at most).
 # ── Global scrape-load caps (incident 2026-07-27) ────────────────────────────────────────
 # Concurrency was bounded INSIDE one grow (Semaphore(4) in web_growth_graph) but unbounded
@@ -279,7 +283,7 @@ def _load_sems() -> tuple["asyncio.Semaphore", "asyncio.Semaphore"]:
     return _SCRAPE_SEM, _RENDER_SEM
 
 
-_RUNG_PROXY_TTL_S = 7 * 86400
+_RUNG_RENDER_TTL_S = 7 * 86400
 _RUNG_BLOCK_TTL_S = 1 * 86400
 _RUNG_CACHE: dict[str, tuple[float, str]] = {}   # domain -> (monotonic_at, rung)
 _RUNG_CACHE_MAX = 5000
@@ -290,7 +294,7 @@ _rung_schema_ready = False
 
 
 def _rung_ttl(rung: str) -> int:
-    return _RUNG_BLOCK_TTL_S if rung == "hard_blocked" else _RUNG_PROXY_TTL_S
+    return _RUNG_BLOCK_TTL_S if rung == "hard_blocked" else _RUNG_RENDER_TTL_S
 
 
 async def _rung_pool():
@@ -321,7 +325,7 @@ async def _rung_get(domain: str) -> Optional[str]:
         if float(row["age_s"] or 0) > _rung_ttl(row["rung"]):
             return None                                    # expired → re-probe the full ladder
         # hard_blocked is authoritative only after ≥2 strikes — one URL's anti-bot stub (or a
-        # transient proxy hiccup) must not 24h-block a whole domain.
+        # transient hiccup) must not 24h-block a whole domain.
         if row["rung"] == "hard_blocked" and int(row["fail_count"] or 0) < 2:
             return None
         if len(_RUNG_CACHE) > _RUNG_CACHE_MAX:
@@ -333,7 +337,7 @@ async def _rung_get(domain: str) -> Optional[str]:
 
 
 async def _rung_set(domain: str, rung: str) -> None:
-    if not domain or len(domain) > 255 or rung not in ("direct", "proxy", "hard_blocked"):
+    if not domain or len(domain) > 255 or rung not in ("direct", "render", "hard_blocked"):
         return
     import time as _t
     try:
@@ -355,92 +359,135 @@ async def _rung_set(domain: str, rung: str) -> None:
 
 
 async def scrape(url: str, timeout: float = 30.0) -> Optional[dict[str, Any]]:
-    """Scrape a URL → {url, title, markdown, html, content} or None. Self-hosted Firecrawl ONLY —
-    completely free / in-house, no paid third-party proxy. Returns None when the page is empty or an
-    anti-bot/block stub (so callers fall back to their own snippet instead of archiving garbage).
+    """Scrape a URL → {url, title, markdown, html, content} or None. Self-hosted Firecrawl only.
+    Returns None when the page is empty, gone, refused or disallowed by robots.txt (so callers
+    fall back to their own snippet instead of archiving garbage).
 
-    TWO TIERS so the paid residential proxy is spent ONLY on pages that actually block us:
-      1. fastMode → Firecrawl's fetch engine, plain HTTP straight from the box (free, ~1-3s) —
-         enough for most article pages.
-      2. Only when tier 1 is blocked/thin/failed → full browser render (playwright), which rides
-         the residential STICKY proxy (docker-compose firecrawl-playwright PROXY_*): JS + a home
-         IP — the maximum unblock.
-    F9 rung-memory steers the ladder per domain: known-proxy domains skip tier 1; known-hopeless
-    domains short-circuit inside their block TTL."""
+    TWO TIERS, both from this machine under our own name:
+      1. fastMode → Firecrawl's fetch engine, plain HTTP (~1-3s) — enough for most pages.
+      2. Only when tier 1 got a JavaScript shell, a stub or no answer → a browser render.
+    A refusal on either tier ends it: no further attempt in any other way.
+    F9 rung-memory steers the ladder per domain: known JavaScript sites skip tier 1; sites that
+    refused the bot are left alone inside their block TTL."""
     dom = _host(url)
     rung = await _rung_get(dom)
     if rung == "hard_blocked":
-        logger.info(f"firecrawl: rung-memory says {dom} is hard-blocked (recent) — skipping {url}")
+        logger.info(f"firecrawl: {dom} refused this bot recently — leaving {url} alone")
         return None
     scrape_sem, _ = _load_sems()
     async with scrape_sem:
         return await _scrape_ladder(url, dom, rung, timeout)
 
 
+async def _stop_on_no(page: Optional[dict], url: str, dom: str) -> bool:
+    """True when the answer ends the ladder: the page is gone, or the site refused the bot. A
+    wall strikes the domain (rung memory); a refusing status alone does not, because a single
+    URL that 403s says nothing about the rest of the site."""
+    if not page:
+        return False
+    if _status(page) in _GONE_STATUS:
+        return True
+    if _refused(page):
+        logger.info(f"firecrawl: {url} refused this bot (status {_status(page)}) — leaving it")
+        if _wall(page.get("markdown") or ""):
+            await _rung_set(dom, "hard_blocked")
+        return True
+    return False
+
+
 async def _scrape_ladder(url: str, dom: str, rung, timeout: float) -> Optional[dict[str, Any]]:
-    if rung != "proxy":
+    if rung != "render":
         page = await _firecrawl_scrape(url, timeout, fast=True)
+        if await _stop_on_no(page, url, dom):
+            return None
         if page and not _looks_blocked(page.get("markdown") or ""):
-            logger.info(f"firecrawl scrape via=direct (datacenter) for {url}")
+            logger.info(f"firecrawl scrape via=direct for {url}")
             if rung is not None:                     # was remembered as something else → correct it
                 await _rung_set(dom, "direct")
             return page
-        logger.info(f"firecrawl: direct fetch blocked/thin for {url} — escalating to proxied browser")
+        logger.info(f"firecrawl: plain fetch got no content for {url} — rendering in the browser")
     else:
-        logger.info(f"firecrawl: rung-memory routes {dom} straight to proxied browser")
+        logger.info(f"firecrawl: rung-memory says {dom} needs JavaScript — rendering")
     _, render_sem = _load_sems()
     async with render_sem:                     # playwright is the scarce resource — cap it hardest
         page = await _firecrawl_scrape(url, timeout, fast=False)
     if not page:
         return None       # fetch failure ≠ block (dead URL / timeout) — never strike the domain
-    if _looks_blocked(page.get("markdown") or ""):
-        logger.info(f"firecrawl: blocked/thin page for {url} — skipping")
-        # SECURITY: a strike requires REAL anti-bot vocabulary, not mere thinness — _looks_blocked
-        # is also true for any <250-char page (thin 404s), and extract-mode lets users submit
-        # arbitrary URLs, so thin-page strikes would let two crafted dead links suppress a whole
-        # legitimate domain's growth for 24h (censorship-DoS). Thin-but-markerless = dead/empty
-        # page → skip WITHOUT striking the domain.
-        _head = ((page.get("markdown") or "").strip()[:600]).lower()
-        if any(m in _head for m in _BLOCK_MARKERS):
-            await _rung_set(dom, "hard_blocked")   # genuine anti-bot stub through the proxy
+    if await _stop_on_no(page, url, dom):
         return None
-    logger.info(f"firecrawl scrape via=proxy (residential render) for {url}")
-    await _rung_set(dom, "proxy")
+    if _looks_blocked(page.get("markdown") or ""):
+        # Thin-but-markerless = dead/empty page → skip WITHOUT striking the domain: extract mode
+        # lets users submit arbitrary URLs, so thin-page strikes would let two crafted dead links
+        # suppress a whole legitimate domain's growth for 24h (censorship-DoS).
+        logger.info(f"firecrawl: thin page for {url} — skipping")
+        return None
+    logger.info(f"firecrawl scrape via=render for {url}")
+    await _rung_set(dom, "render")
     return page
 
 
 async def scrape_direct(url: str, timeout: float = 6.0) -> Optional[dict[str, Any]]:
-    """Tier-1 ONLY (fetch engine, plain HTTP, no proxy/browser): the page, or None when
-    blocked/thin/failed. For latency-bounded callers (grow's scrape-first window) — a hard-blocked
+    """Tier-1 ONLY (fetch engine, plain HTTP, no browser): the page, or None when
+    refused/thin/failed. For latency-bounded callers (grow's scrape-first window) — a JavaScript
     site returns None in about a second instead of burning the window on a browser render; the
-    caller falls back to its snippet and leaves the full two-tier scrape (browser + residential
-    proxy) to its background deepen."""
-    # F9 rung-memory: a domain KNOWN to need the proxy browser (or known-hopeless) can't succeed
-    # on tier 1 — return None in ~0ms so the latency-bounded caller falls to its snippet instead
-    # of burning its window on a doomed fetch.
-    rung = await _rung_get(_host(url))
-    if rung in ("proxy", "hard_blocked"):
+    caller falls back to its snippet and leaves the full scrape to its background deepen."""
+    # F9 rung-memory: a domain KNOWN to need a render (or that refused the bot) can't succeed on
+    # tier 1 — return None in ~0ms so the latency-bounded caller falls to its snippet instead of
+    # burning its window on a doomed fetch.
+    dom = _host(url)
+    rung = await _rung_get(dom)
+    if rung in ("render", "hard_blocked"):
         return None
     page = await _firecrawl_scrape(url, timeout, fast=True)
+    if await _stop_on_no(page, url, dom):
+        return None
     if page and not _looks_blocked(page.get("markdown") or ""):
         return page
     return None
 
 
+def _firecrawl_headers() -> dict:
+    if settings.firecrawl_api_key and settings.firecrawl_api_key != "self-hosted":
+        return {"Authorization": f"Bearer {settings.firecrawl_api_key}"}
+    return {}
+
+
+async def _admitted(url: str, timeout: float) -> bool:
+    """crawl_policy's yes for one Firecrawl fetch, waiting at most half the caller's budget."""
+    why = await crawl_policy.admit(url, max_wait=max(1.0, timeout / 2))
+    if why:
+        logger.info(f"crawler: not fetching {url}: {why}")
+        return False
+    return True
+
+
+async def _final_url_ok(url: str, meta: dict) -> bool:
+    """Firecrawl follows redirects itself; a page it landed on that robots.txt disallows is
+    dropped, as if it had not been fetched."""
+    final = (meta or {}).get("url") or url
+    if final == url:
+        return True
+    try:
+        return await crawl_policy.allowed(final)
+    except Exception:
+        return False
+
+
 async def _firecrawl_scrape(url: str, timeout: float = 30.0, fast: bool = False) -> Optional[dict[str, Any]]:
-    """Self-hosted Firecrawl scrape → {url, title, markdown, html, content} or None on failure/empty.
-    fast=True sends fastMode (fetch engine, direct — no proxy) and MUST omit waitFor: any browser-only
-    option steers Firecrawl's engine selection to playwright, defeating the cheap tier."""
+    """Self-hosted Firecrawl scrape → {url, title, markdown, html, content, status, ...}, or None
+    on failure, empty or not admitted. An empty page that answered with a refusing or gone status
+    comes back as {url, status, markdown: ""} so the ladder stops instead of rendering it.
+    fast=True sends fastMode (fetch engine) and MUST omit waitFor: any browser-only option steers
+    Firecrawl's engine selection to playwright, defeating the cheap tier."""
     if not url or not available():
         return None
-    headers = {}
-    if settings.firecrawl_api_key and settings.firecrawl_api_key != "self-hosted":
-        headers["Authorization"] = f"Bearer {settings.firecrawl_api_key}"
+    if not await _admitted(url, timeout):
+        return None
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(
                 f"{settings.firecrawl_api_url}/v1/scrape",
-                headers=headers,
+                headers=_firecrawl_headers(),
                 # onlyMainContent: Firecrawl strips nav/header/footer/sidebars (readability) server-side
                 # → the markdown is the article/thread body, so extraction isn't starved by nav junk
                 # (the main reason forum/thin pages fell back to shallow).
@@ -451,10 +498,13 @@ async def _firecrawl_scrape(url: str, timeout: float = 30.0, fast: bool = False)
                 # <meta article:published_time>/JSON-LD datePublished, which onlyMainContent strips from
                 # `html` and which Firecrawl's `metadata` dict often omits. Parsed then discarded (not
                 # stored) — the workbench needs a date on every source.
+                # headers: our User-Agent, which Firecrawl sends to the site on both tiers.
                 json=({"url": url, "formats": ["markdown", "html", "rawHtml"],
-                       "fastMode": True, "onlyMainContent": True} if fast else
+                       "fastMode": True, "onlyMainContent": True,
+                       "headers": crawl_policy.headers()} if fast else
                       {"url": url, "formats": ["markdown", "html", "rawHtml"],
-                       "waitFor": 2000, "onlyMainContent": True}),
+                       "waitFor": 2000, "onlyMainContent": True,
+                       "headers": crawl_policy.headers()}),
             )
             resp.raise_for_status()
             data = resp.json()
@@ -464,14 +514,20 @@ async def _firecrawl_scrape(url: str, timeout: float = 30.0, fast: bool = False)
     if not data.get("success"):
         return None
     d = data.get("data", {}) or {}
+    meta = d.get("metadata", {}) or {}
+    status = meta.get("statusCode") or meta.get("status_code")
+    crawl_policy.note_status(url, status)
+    if not await _final_url_ok(url, meta):
+        logger.info(f"crawler: {url} redirected to a page robots.txt disallows — dropped")
+        return None
     md = (d.get("markdown") or "")[:_MAX_CHARS]
     if not md.strip():
-        return None
-    meta = d.get("metadata", {}) or {}
+        stub = {"url": url, "status": status, "markdown": ""}
+        return stub if _status(stub) in (_REFUSED_STATUS | _GONE_STATUS) else None
     html = (d.get("html") or "")[:_MAX_CHARS]
-    # Fetch meter (cost audit 2026-07-25): renders are the line to price — the slow path rides
-    # the residential sticky proxy, so `renders` × ~0.5–1.5 MB wire ≈ the proxy GB bill that was
-    # previously invisible. Fire-and-forget; never in the fetch's critical path.
+    # Fetch meter (cost audit 2026-07-25): renders are the line to price (a render pulls the
+    # page's scripts and images too, ~0.5–1.5 MB on the wire). Fire-and-forget; never in the
+    # fetch's critical path.
     try:
         import fetch_meter
         fetch_meter.record("fc_fast" if fast else "fc_render",
@@ -484,7 +540,7 @@ async def _firecrawl_scrape(url: str, timeout: float = 30.0, fast: bool = False)
         "markdown": md,
         "html": html,
         "content": md,
-        "status": meta.get("statusCode") or meta.get("status_code"),   # final HTTP status → dead-link guard
+        "status": status,   # final HTTP status → dead-link guard
         "images": _collect_images(d, html, url),   # real source-page images (lead first)
         "published_date": _publish_date(meta, d.get("rawHtml") or html),   # original publish date (workbench)
     }
@@ -634,184 +690,64 @@ def _pluck_videos(raw_html: str, base_url: str, limit: int = 8) -> list[str]:
     return out[:limit]
 
 
-def _ssrf_ok(url: str) -> bool:
-    """http(s) only, and the host must not resolve to a private/loopback/link-local address —
-    guards the direct httpx fallback (Firecrawl runs in its own container with its own egress)."""
+async def _plain_fetch(url: str, timeout: float = 15.0) -> str:
+    """One plain GET of the whole document (2MB cap) through crawl_policy: robots.txt, the site's
+    pace, our User-Agent, every redirect hop checked. '' on refusal, error or a 4xx/5xx."""
     try:
-        parts = urlsplit(url)
-        if parts.scheme not in ("http", "https") or not parts.hostname:
-            return False
-        for info in socket.getaddrinfo(parts.hostname, None):
-            ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-                return False
-        return True
-    except Exception:
-        return False
-
-
-def _proxy_login_base(username: str) -> str:
-    """Bare proxy login — strip any env-baked per-request directives so ours are authoritative."""
-    return re.sub(r"__(?:cr|country|sessid|sessttl)\.[^_]*", "", username or "")
-
-
-def _dom_sessid(url: str) -> str:
-    """Sticky per-domain session id (hostname hash) → one fetch keeps one residential exit IP."""
-    try:
-        h = (urlsplit(url).hostname or "").lower()
-        if h.startswith("www."):
-            h = h[4:]
-    except Exception:
-        h = ""
-    x = 0
-    for ch in h:
-        x = (x * 31 + ord(ch)) & 0xFFFFFFFF
-    return "d" + format(x, "x")
-
-
-def _proxy_url_for(url: str, cc: Optional[str] = None) -> Optional[str]:
-    """Residential proxy URL for curl_cffi's `proxies=`, or None when unconfigured (rung 4 dormant).
-    Exactly one __cr. directive + a per-domain sticky session. Country is sanitised to 2 letters
-    before it touches the auth string. NEVER logged (contains credentials)."""
-    server = settings.firecrawl_proxy_server
-    user = settings.firecrawl_proxy_username
-    pw = settings.firecrawl_proxy_password
-    if not (server and user and pw):
-        return None
-    country = (cc or settings.firecrawl_proxy_default_cc or "ca").lower()
-    if not re.fullmatch(r"[a-z]{2}", country):
-        country = "ca"
-    full_user = f"{_proxy_login_base(user)}__cr.{country}__sessid.{_dom_sessid(url)}__sessttl.10"
-    host = re.sub(r"^https?://", "", server)   # strip scheme; we re-add http://
-    return f"http://{quote(full_user, safe='')}:{quote(pw, safe='')}@{host}"
-
-
-async def _impersonate_fetch(url: str, timeout: float = 15.0, proxy_url: Optional[str] = None) -> str:
-    """GET the raw document with a full BROWSER TLS/JA3 + HTTP2 fingerprint (curl_cffi). Passes the
-    transport-layer gating that blocks plain HTTP clients. `proxy_url` (ladder rung 4) routes the
-    impersonated fetch THROUGH a residential exit IP — beating IP-reputation gating for proxy
-    bandwidth only, NO browser render. Returns '' on block/error; falls back to plain httpx (no proxy)
-    when curl_cffi is absent."""
-    if not _ssrf_ok(url):
+        r = await crawl_policy.fetch(url, timeout=timeout, max_bytes=2_000_000,
+                                     extra_headers={"Accept": "text/html,application/xhtml+xml"},
+                                     max_wait=max(1.0, timeout / 2))
+    except crawl_policy.Refused as e:
+        logger.info(f"crawler: not fetching {url}: {e}")
         return ""
-    if _CurlAsyncSession is None:
-        return await _httpx_fetch(url, timeout)
-    session_kwargs: dict[str, Any] = {}
-    if proxy_url:
-        session_kwargs["proxies"] = {"http": proxy_url, "https": proxy_url}
-    try:
-        async with _CurlAsyncSession(**session_kwargs) as s:
-            cur = url
-            for _ in range(_MAX_REDIRECTS + 1):
-                # allow_redirects=False + manual follow so EVERY hop is re-validated by _ssrf_ok —
-                # otherwise a public URL could 30x-redirect to 169.254.169.254 / an internal host (SSRF).
-                resp = await s.get(cur, impersonate=_CURL_IMPERSONATE, timeout=timeout, allow_redirects=False)
-                if 300 <= resp.status_code < 400 and resp.headers.get("location"):
-                    nxt = urljoin(cur, resp.headers["location"])
-                    if not _ssrf_ok(nxt):
-                        return ""
-                    cur = nxt
-                    continue
-                if resp.status_code >= 400:
-                    return ""
-                return (resp.text or "")[:2_000_000]
-            return ""   # too many redirects
     except Exception as e:
-        logger.info(f"firecrawl impersonate fetch failed for {url}: {e} — trying plain GET")
-        return await _httpx_fetch(url, timeout)
-
-
-async def _api_fetch(url: str, recipe: dict[str, Any], timeout: float = 15.0) -> str:
-    """Ladder rung 3 — XHR/API replication. A protected site's frontend fetches its data from the
-    site's OWN JSON endpoint, which is usually far less defended than the rendered page (often no
-    anti-bot at all). This hits that endpoint directly with the TLS-impersonating client, skipping the
-    whole render. Returns the raw JSON text (fed to the state-JSON record walker), or '' on miss.
-
-    recipe = {"match": <regex vs the target URL>, "endpoint": <template with {0},{1}… for the regex
-    groups>, "proxy": <bool, route through the residential exit IP>}. The endpoint template is
-    SERVER-controlled config; only the regex captures from the (SSRF-checked) URL are interpolated, and
-    the final endpoint is SSRF-guarded again before any fetch."""
-    if not recipe or _CurlAsyncSession is None:
+        logger.info(f"firecrawl raw fetch fallback failed for {url}: {type(e).__name__}")
         return ""
-    try:
-        m = re.search(recipe.get("match") or "", url)
-        if not m:
-            return ""
-        endpoint = str(recipe["endpoint"]).format(*m.groups())
-    except Exception:
-        return ""
-    if not _ssrf_ok(endpoint):
-        return ""
-    purl = _proxy_url_for(url, None) if recipe.get("proxy") else None
-    txt = await _impersonate_fetch(endpoint, timeout, proxy_url=purl)
-    return txt if txt.lstrip()[:1] in ("{", "[") else ""   # only accept a JSON document
+    return r.text if r.status < 400 else ""
 
 
-async def _httpx_fetch(url: str, timeout: float = 15.0) -> str:
-    """Plain GET fallback (no TLS impersonation). Browser UA, 2MB cap."""
-    if not _ssrf_ok(url):
-        return ""
-    try:
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, headers={
-            "User-Agent": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-                           "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"),
-            "Accept": "text/html,application/xhtml+xml",
-        }) as client:
-            resp = await client.get(url)
-            resp.raise_for_status()
-            return resp.text[:2_000_000]
-    except Exception as e:
-        logger.info(f"firecrawl raw fetch fallback failed for {url}: {e}")
-        return ""
-
-
-# back-compat alias — all callers get the impersonated fetch (falls back to httpx internally)
-_raw_fetch = _impersonate_fetch
+_raw_fetch = _plain_fetch
 
 
 async def _fc_structured(url: str, timeout: float, fast: bool,
-                         wait_ms: int = 3500, proxy_mode: str = "auto") -> Optional[dict[str, Any]]:
+                         wait_ms: int = 3500) -> Optional[dict[str, Any]]:
     """One whole-document Firecrawl scrape (onlyMainContent:False, rawHtml requested with a
-    400-retry for builds that reject the format). fast=True = fetch engine straight from the box
-    (datacenter IP, free); fast=False = full browser render. `wait_ms` is the browser-render settle
-    time (per-site profiles raise it for late-hydrating catalogs).
-
-    `proxy_mode` gates the PAID residential proxy on the render (fast=False), carried to the playwright
-    service via a control header (stripped there before it reaches the target):
-      'auto'   (default) — render on the datacenter IP first; the service escalates to the residential
-                           proxy ONLY if that render is walled → the proxy is spent only on hard sites.
-      'always'           — residential proxy from the first attempt (known-hard sites; datacenter doomed).
-      'never'            — never use the proxy."""
-    headers = {}
-    if settings.firecrawl_api_key and settings.firecrawl_api_key != "self-hosted":
-        headers["Authorization"] = f"Bearer {settings.firecrawl_api_key}"
+    400-retry for builds that reject the format). fast=True = fetch engine; fast=False = browser
+    render. `wait_ms` is the browser-render settle time. Admitted by crawl_policy first."""
+    if not await _admitted(url, timeout):
+        return None
     for formats in (["markdown", "html", "rawHtml"], ["markdown", "html"]):
         try:
             if fast:
                 # fast tier MUST omit waitFor: any browser-only option steers Firecrawl's engine
-                # selection to playwright, silently spending a render. No proxy is ever used here.
+                # selection to playwright, silently spending a render.
                 payload: dict[str, Any] = {"url": url, "formats": formats, "fastMode": True,
-                                           "onlyMainContent": False}
+                                           "onlyMainContent": False,
+                                           "headers": crawl_policy.headers()}
             else:
                 # settle time: client-rendered catalogs (Angular/React PLPs) hydrate their product
                 # grid AFTER first paint — 2s often captured only the nav shell.
                 payload = {"url": url, "formats": formats, "waitFor": max(1000, int(wait_ms)),
-                           "onlyMainContent": False}
-                if proxy_mode and proxy_mode != "auto":
-                    # Firecrawl forwards scrape-option `headers` to the playwright microservice, which
-                    # reads + STRIPS X-Neura-Proxy-Mode (so it never reaches the target site).
-                    payload["headers"] = {"X-Neura-Proxy-Mode": proxy_mode}
+                           "onlyMainContent": False, "headers": crawl_policy.headers()}
             async with httpx.AsyncClient(timeout=timeout) as client:
                 resp = await client.post(
                     f"{settings.firecrawl_api_url}/v1/scrape",
-                    headers=headers,
+                    headers=_firecrawl_headers(),
                     json=payload,
                 )
                 if resp.status_code == 400 and "rawHtml" in formats:
                     continue   # this build rejects the format — retry without it
                 resp.raise_for_status()
                 body = resp.json()
-                return (body.get("data", {}) or {}) if body.get("success") else None
+                if not body.get("success"):
+                    return None
+                d = body.get("data", {}) or {}
+                meta = d.get("metadata", {}) or {}
+                crawl_policy.note_status(url, meta.get("statusCode") or meta.get("status_code"))
+                if not await _final_url_ok(url, meta):
+                    logger.info(f"crawler: {url} redirected to a page robots.txt disallows — dropped")
+                    return None
+                return d
         except Exception as e:
             logger.warning(f"firecrawl structured scrape ({'fast' if fast else 'browser'}) "
                            f"failed for {url}: {e}")
@@ -820,8 +756,8 @@ async def _fc_structured(url: str, timeout: float, fast: bool,
 
 
 def _structured_blocked(d: Optional[dict[str, Any]]) -> bool:
-    """A structured fetch that needs the proxy tier: nothing came back, or the text reads like an
-    anti-bot wall AND there's no JSON-LD to extract from anyway."""
+    """A structured fetch that got nothing usable: nothing came back, or the text reads like a
+    wall or a shell AND there's no JSON-LD to extract from anyway."""
     if not d:
         return True
     md = d.get("markdown") or ""
@@ -829,107 +765,59 @@ def _structured_blocked(d: Optional[dict[str, Any]]) -> bool:
     return _looks_blocked(md) and "ld+json" not in raw
 
 
+def _structured_refused(d: Optional[dict[str, Any]]) -> bool:
+    """The site said no (refusing status or a wall) or the page is gone: not rendered, not retried."""
+    if not d:
+        return False
+    meta = d.get("metadata", {}) or {}
+    page = {"status": meta.get("statusCode") or meta.get("status_code"),
+            "markdown": d.get("markdown") or ""}
+    return _refused(page) or _status(page) in _GONE_STATUS
+
+
+def answer_was_no(page: Optional[dict[str, Any]]) -> Optional[str]:
+    """For a page dict from scrape_structured(): 'gone' (404/410), 'refused' (a refusing status
+    or a wall), else None."""
+    if not page:
+        return None
+    if _status(page) in _GONE_STATUS:
+        return "gone"
+    return "refused" if _refused(page) else None
+
+
 async def scrape_structured(url: str, timeout: float = 30.0,
-                            prefer_proxy: bool = False) -> Optional[dict[str, Any]]:
+                            prefer_render: bool = False) -> Optional[dict[str, Any]]:
     """Whole-document scrape for structured extraction → {url, title, markdown, html, raw_html,
     images, videos, jsonld_raw, next_link, status, via} or None.
 
-    TWO TIERS, mirroring scrape(): the residential proxy is spent ONLY on sites that actually
-    block datacenter IPs —
-      1. fastMode fetch, direct from the box (free, datacenter IP) — enough for most catalogs.
-      2. Only when tier 1 is blocked/empty → full browser render on the residential sticky proxy.
-    prefer_proxy=True skips tier 1 (callers pass it for page 2+ of a site that already needed the
-    proxy on page 1 — no point re-burning a doomed direct attempt per page). `via` reports which
-    tier served the page ('direct'|'proxy') so callers can carry that hint forward.
-
-    A per-site profile (scraping_profiles.profile_for) tunes this per domain: `tier:'render'` /
-    `prefer_proxy` skip the doomed direct fetch on client-rendered catalogs (faster); `render_wait_ms`
-    raises the settle time; `render_retries` re-renders on a blocked/thin result (a fresh proxy
-    exit IP each attempt); `tier:'blocked'` (known hard anti-bot like Yelp) never spends a proxy
-    render — the cheap direct attempt returns the wall and the caller shows a clean block message."""
+    TWO TIERS, mirroring scrape():
+      1. fastMode fetch — enough for most catalogs.
+      2. Only when tier 1 got no usable content → a browser render, for pages that build
+         themselves with JavaScript.
+    A refusal (status or wall) ends it, and the refusal is returned as-is so the caller can say
+    the site blocks extraction. prefer_render=True skips tier 1 (callers pass it for page 2+ of
+    a site whose page 1 needed the render). `via` reports which tier served the page
+    ('direct'|'render') so callers can carry that hint forward."""
     if not url:
         return None
-    prof = profiles.profile_for(url)
-    tier = prof.get("tier") or "auto"
-    prefer_proxy = prefer_proxy or bool(prof.get("prefer_proxy")) or tier == "render"
-    wait_ms = int(prof.get("render_wait_ms") or 3500)
-    retries = max(0, int(prof.get("render_retries") or 0))
     data: Optional[dict[str, Any]] = None
     via = "direct"
-    # RUNG 3 — API replication (cheapest rung for a hard site). If this domain's profile knows the
-    # site's own JSON endpoint, hit it directly (impersonated) and skip HTML/render entirely. The JSON
-    # flows into the same state-JSON record walker the extractor already uses.
-    api_recipe = prof.get("api")
-    if api_recipe and _CurlAsyncSession is not None:
-        api_json = await _api_fetch(url, api_recipe, timeout)
-        if api_json:
-            logger.info(f"firecrawl structured: API-replication won for {url} (no HTML/render)")
-            return {
-                "url": url, "title": "", "markdown": "", "html": "", "raw_html": "",
-                "status": 200, "images": [], "videos": [], "jsonld_raw": [],
-                "state_json_raw": [api_json[:_RAW_HTML_MAX]], "next_link": None, "via": "api",
-            }
     if available():
-        if not prefer_proxy or tier == "blocked":
+        if not prefer_render:
             data = await _fc_structured(url, timeout, fast=True)
-        # Known hard anti-bot: never spend a residential render (it won't win) — take the direct
-        # result as-is; the caller detects the thin wall and shows "site blocks extraction".
-        if tier != "blocked" and _structured_blocked(data):
-            # CHEAP TLS-impersonation attempt BEFORE the expensive residential render (Finding 4):
-            # a JA3/HTTP2-matched client often beats pure transport-layer gating with zero browser/
-            # proxy cost. Only short-circuit when it clearly won (JSON-LD present, not a block wall).
-            if not prefer_proxy and _CurlAsyncSession is not None:
-                imp = await _impersonate_fetch(url, timeout)
-                if imp and not _looks_blocked(imp[:2000]) and ("ld+json" in imp or _pluck_state_json(imp)):
-                    data = {"rawHtml": imp, "html": imp, "markdown": "",
-                            "metadata": {"title": _html_title(imp)}}
-                    via = "impersonate"
-                    logger.info(f"firecrawl structured: TLS-impersonated fetch won for {url} "
-                                "(skipped the residential render)")
-            # RUNG 4 — impersonate THROUGH the residential proxy (no browser). If the datacenter
-            # impersonate didn't win, the block may be IP-reputation rather than TLS fingerprint: a
-            # residential exit IP can pass it for PROXY BANDWIDTH ONLY, skipping the ~10-100× costlier
-            # browser render. Dormant unless FIRECRAWL_PROXY_* is set for search_brain.
-            if via != "impersonate" and tier != "blocked" and _CurlAsyncSession is not None:
-                purl = _proxy_url_for(url, prof.get("proxy_country"))
-                if purl:
-                    imp2 = await _impersonate_fetch(url, timeout, proxy_url=purl)
-                    if imp2 and not _looks_blocked(imp2[:2000]) and ("ld+json" in imp2 or _pluck_state_json(imp2)):
-                        data = {"rawHtml": imp2, "html": imp2, "markdown": "",
-                                "metadata": {"title": _html_title(imp2)}}
-                        via = "impersonate"
-                        logger.info(f"firecrawl structured: residential-impersonated fetch won for {url} "
-                                    "(rung 4 — skipped the browser render)")
-            if via != "impersonate":
-                # COST GATE: the residential proxy is a PAID resource, spent ONLY on hard-blocked
-                # sites. A non-hard site that reached here may just need JS (a DATACENTER render fixes
-                # it for free), so try 'auto' first — the playwright service renders on the datacenter
-                # IP and escalates to the proxy itself ONLY if that render walls. Known-hard profiles
-                # (prefer_proxy) skip the doomed datacenter render and go straight to 'always'. Each
-                # subsequent retry forces 'always' (a fresh proxy exit IP), bounded by render_retries.
-                if not prefer_proxy:
-                    logger.info(f"firecrawl structured: direct fetch blocked/thin for {url} — "
-                                "datacenter render first, residential proxy only if it walls")
-                modes = (["auto"] if not prefer_proxy else []) + ["always"] * (retries + 1)
-                for mode in modes:
-                    proxied = await _fc_structured(url, timeout, fast=False, wait_ms=wait_ms, proxy_mode=mode)
-                    tag = "render" if mode == "auto" else "proxy"   # 'render'=datacenter, 'proxy'=residential
-                    if proxied and not _structured_blocked(proxied):
-                        data, via = proxied, tag
-                        break
-                    if proxied:
-                        data, via = proxied, tag     # keep the best we got; a proxy retry may beat it
-                if via not in ("proxy", "impersonate", "render") and prefer_proxy and data is None:
-                    # proxy tier failed outright: one direct attempt as a last resort
-                    data = await _fc_structured(url, timeout, fast=True)
+        if not _structured_refused(data) and _structured_blocked(data):
+            if not prefer_render:
+                logger.info(f"firecrawl structured: plain fetch got no content for {url} — rendering")
+            rendered = await _fc_structured(url, timeout, fast=False)
+            if rendered:
+                data, via = rendered, "render"
     d = data or {}
     meta = d.get("metadata", {}) or {}
     raw_html = d.get("rawHtml") or ""
-    if via == "direct" and (not raw_html or "ld+json" not in raw_html):
+    if via == "direct" and d and not _structured_refused(d) and (not raw_html or "ld+json" not in raw_html):
         # Only on the plain fast-fetch tier: rawHtml may be unavailable (head stripped) — one plain
-        # GET recovers the full document. NEVER on impersonate/render/proxy: those already carry the
-        # full doc, and a datacenter GET on a site that needed the proxy would fetch the block wall
-        # and clobber good state-JSON/JSON-LD with it.
+        # GET recovers the full document. Never after a render (it already carries the full
+        # document) and never after a refusal.
         fetched = await _raw_fetch(url)
         if len(fetched) > len(raw_html):
             raw_html = fetched
@@ -954,5 +842,5 @@ async def scrape_structured(url: str, timeout: float = 30.0,
         "state_json_raw": state_json_raw,   # framework-state JSON (React/Next/Apollo) — hidden records
         "next_link": _pluck_next_link(raw_html, url),
         "published_date": _publish_date(meta, raw_html),   # original publish date (meta/JSON-LD)
-        "via": via,   # 'direct'|'impersonate'|'render' (all datacenter/free) | 'proxy' (residential, paid)
+        "via": via,   # 'direct' | 'render'
     }

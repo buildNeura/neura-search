@@ -33,7 +33,8 @@ Built by Karthik Ramalingam at Neura. Released under the AGPL-3.0.
 | Cache and queues | Redis |
 | Object storage | SeaweedFS (S3-compatible) |
 | Web discovery | SearXNG |
-| Page reading | Firecrawl, built from a pinned upstream commit plus our SSRF guard ([third_party/firecrawl](third_party/firecrawl/README.md)) |
+| Page reading | Firecrawl, built from a pinned upstream commit plus two small patches of ours ([third_party/firecrawl](third_party/firecrawl/README.md)) |
+| Crawler | NeuraSearchBot: names itself, obeys robots.txt, keeps each site's pace, and takes no for an answer ([docs/crawler.md](docs/crawler.md)) |
 | Front door | Caddy, with automatic TLS |
 | **Models** | **Yours.** Any embedding model (required), reranker and chat model over the OpenAI- and Cohere-style APIs, or the bundled open models. See [docs/models.md](docs/models.md) |
 
@@ -64,6 +65,8 @@ password). For a local try-out, give `http://localhost:8080` as the address.
 - **Agents:** connect `https://your.domain/brain/mcp` in any MCP client; it walks you through
   sign-in and consent. Each member lists and revokes connected apps and API keys on their
   account page.
+- **Crawler:** set `CRAWLER_CONTACT` in `.env` so site owners can reach you; it is shown on
+  `https://your.domain/bot`. How the crawler behaves: [docs/crawler.md](docs/crawler.md).
 - **Backups:** back up `.env` and the Docker volumes (`postgres_data` above all).
 - **Growing:** [docs/scaling.md](docs/scaling.md) is our hardware plan from one machine to 10
   billion pages on rented Hetzner servers.
@@ -78,7 +81,9 @@ This is a working codebase released as-is, not a hosted product. What has been c
 - Accounts, sessions, OAuth and the MCP transport: a written threat model and two rounds of
   independent adversarial review, with a test for every finding
   ([docs/design/accounts-and-access.md](docs/design/accounts-and-access.md)).
-- About 170 automated tests, run on every change.
+- The crawler's rules (robots.txt, pace, back-off, refusals, its own name on every request),
+  with each safeguard broken on purpose once to prove a test catches it.
+- About 230 automated tests, run on every change.
 
 What has not: retuning the score cutoffs for models other than Voyage voyage-4, the bundled
 BGE-M3 included (see [docs/models.md](docs/models.md)), and running at the sizes in

@@ -135,8 +135,8 @@ async def run_refresh(limit: int = 8, _: Principal = Depends(require_admin)) -> 
 
 @router.get("/admin/fetch-stats")
 async def get_fetch_stats(days: int = 30, _: Principal = Depends(require_admin)) -> dict:
-    """Per-day fetch meter (sb_fetch_stats): fetches/bytes/renders by via. `fc_render` rows ride
-    the residential proxy (price by renders × ~0.5-1.5 MB wire); `probe_304` rows are conditional-
+    """Per-day fetch meter (sb_fetch_stats): fetches/bytes/renders by via. `fc_render` rows are
+    browser renders (~0.5-1.5 MB on the wire each); `probe_304` rows are conditional-
     GET saves — full re-downloads that did NOT happen. Empty until the first metered fetch."""
     import fetch_meter
     return {"days": max(1, min(int(days), 365)), "rows": await fetch_meter.summary(days)}

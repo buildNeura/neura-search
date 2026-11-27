@@ -194,6 +194,9 @@ services:
       PORT: 3000
       BLOCK_MEDIA: "true"
       MAX_CONCURRENT_PAGES: 2
+      # The crawler's own name in every rendered page (third_party/firecrawl/bot-user-agent.patch).
+      # Search also sends it as the User-Agent header on every request; see docs/crawler.md.
+      BOT_USER_AGENT: "Mozilla/5.0 (compatible; NeuraSearchBot/1.0; +${PUBLIC_URL}/bot)"
     tmpfs: ["/tmp/.cache:noexec,nosuid,size=512m"]
     networks: [scrape]
     logging: *logging

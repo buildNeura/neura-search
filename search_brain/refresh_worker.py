@@ -150,27 +150,26 @@ async def _conditional_probe(url: str, etag: Optional[str],
     With stored validators: a conditional GET whose body is never read — 304 (or an identical
     ETag on 200) proves unchanged for a few hundred bytes. Without validators: a HEAD to harvest
     them for next time. Fail-open: any error/timeout → 'maybe_changed' (the full scrape +
-    content-hash gate remain the source of truth)."""
-    import httpx
+    content-hash gate remain the source of truth). Polite like every fetch (crawl_policy): a
+    page robots.txt now disallows is not probed, and its scrape is refused the same way."""
+    import crawl_policy
     cond = {}
     if etag:
         cond["If-None-Match"] = etag
     if last_modified:
         cond["If-Modified-Since"] = last_modified
     try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=10.0,
-                                     headers={"User-Agent": "Mozilla/5.0 (compatible; NeuraRefresh/1.0)"}) as c:
-            if cond:
-                async with c.stream("GET", url, headers=cond) as resp:
-                    ne = resp.headers.get("etag")
-                    nl = resp.headers.get("last-modified")
-                    if resp.status_code == 304:
-                        return "unchanged", etag, last_modified
-                    if resp.status_code == 200 and etag and ne and ne == etag:
-                        return "unchanged", ne, nl or last_modified   # origin ignored the validator but the ETag matches
-                    return "maybe_changed", ne, nl
-            resp = await c.head(url)
-            return "maybe_changed", resp.headers.get("etag"), resp.headers.get("last-modified")
+        if cond:
+            resp = await crawl_policy.fetch(url, extra_headers=cond, timeout=10.0, max_bytes=0)
+            ne = resp.headers.get("etag")
+            nl = resp.headers.get("last-modified")
+            if resp.status == 304:
+                return "unchanged", etag, last_modified
+            if resp.status == 200 and etag and ne and ne == etag:
+                return "unchanged", ne, nl or last_modified   # origin ignored the validator but the ETag matches
+            return "maybe_changed", ne, nl
+        resp = await crawl_policy.fetch(url, method="HEAD", timeout=10.0)
+        return "maybe_changed", resp.headers.get("etag"), resp.headers.get("last-modified")
     except Exception:
         return "maybe_changed", None, None
 
@@ -185,7 +184,7 @@ async def _refresh_one(kpool, r, eplan, cfg: dict) -> dict:
     out = {"changed": 0, "superseded": 0, "created": 0}
 
     # Conditional GET first: a 304 (or matching ETag) settles "unchanged" for ~bytes instead of a
-    # full (possibly rendered, possibly proxied) re-download.
+    # full (possibly rendered) re-download.
     new_etag = new_lm = None
     if cfg.get("conditional_get", True):
         verdict, new_etag, new_lm = await _conditional_probe(

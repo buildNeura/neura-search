@@ -1,12 +1,10 @@
 """
-sb_fetch_stats — the first actual meter on fetch volume (cost audit 2026-07-25: proxy/crawl
-spend was unmeasurable — `firecrawl_cost` hardcoded 0.0, `X-Proxy-Applied` never persisted,
-user grows never logged; docs/cost-at-10b-with-media-2026-07-25.md §9.2 item 5).
+sb_fetch_stats — the meter on fetch volume (how many pages the bots fetched, how many needed a
+browser render, how many re-downloads a conditional GET saved).
 
 One aggregate row per (day, via). `bytes` counts the TEXT PAYLOAD we kept (markdown+html after
-caps), not wire bytes — a browser render's wire cost (subresources, through the residential
-proxy) is larger, so price by `renders` (≈0.5–1.5 MB wire each at ~$1/GB residential) and treat
-`bytes` as the corpus-side volume. `probe_304` rows are conditional-GET saves: each one is a
+caps), not wire bytes — a browser render's wire cost (the page's scripts and images) is larger,
+≈0.5–1.5 MB each, so size bandwidth by `renders` and treat `bytes` as the corpus-side volume. `probe_304` rows are conditional-GET saves: each one is a
 full re-download that did NOT happen — the savings line, made visible.
 
 Fire-and-forget by design: metering must never slow down or fail a fetch.

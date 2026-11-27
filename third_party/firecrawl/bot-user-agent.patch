@@ -1,0 +1,36 @@
+diff --git a/apps/playwright-service-ts/api.ts b/apps/playwright-service-ts/api.ts
+index 7843670..9d72d82 100644
+--- a/apps/playwright-service-ts/api.ts
++++ b/apps/playwright-service-ts/api.ts
+@@ -2,7 +2,6 @@ import express, { Request, Response } from 'express';
+ import bodyParser from 'body-parser';
+ import { chromium, Browser, BrowserContext, Route, Request as PlaywrightRequest, Page } from 'playwright';
+ import dotenv from 'dotenv';
+-import UserAgent from 'user-agents';
+ import { getError } from './helpers/get_error';
+ 
+ dotenv.config();
+@@ -15,6 +14,14 @@ app.use(bodyParser.json());
+ const BLOCK_MEDIA = (process.env.BLOCK_MEDIA || 'False').toUpperCase() === 'TRUE';
+ const MAX_CONCURRENT_PAGES = Math.max(1, Number.parseInt(process.env.MAX_CONCURRENT_PAGES ?? '10', 10) || 10);
+ 
++// The crawler's own name (Neura Search sets it): every page sees it in the User-Agent header and in
++// navigator.userAgent, instead of a randomly chosen real browser's.
++const BOT_USER_AGENT = (process.env.BOT_USER_AGENT || '').trim();
++if (!BOT_USER_AGENT) {
++  console.error('BOT_USER_AGENT is not set: refusing to start without the crawler\'s own User-Agent.');
++  process.exit(1);
++}
++
+ const PROXY_SERVER = process.env.PROXY_SERVER || null;
+ const PROXY_USERNAME = process.env.PROXY_USERNAME || null;
+ const PROXY_PASSWORD = process.env.PROXY_PASSWORD || null;
+@@ -147,7 +154,7 @@ const initializeBrowser = async () => {
+ };
+ 
+ const createContext = async (skipTlsVerification: boolean = false) => {
+-  const userAgent = new UserAgent().toString();
++  const userAgent = BOT_USER_AGENT;
+   const viewport = { width: 1280, height: 800 };
+ 
+   const contextOptions: any = {

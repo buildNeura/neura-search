@@ -28,10 +28,9 @@ from typing import Optional
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree as ET
 
-import httpx
 from loguru import logger
 
-from config import crawler_user_agent as _settings_ua
+import crawl_policy
 from database import get_knowledge_pool
 import billing as billing_mod
 from graphs import crawl_graph
@@ -46,8 +45,8 @@ FEED_DEFAULTS = {
     "autodiscover_every": 12,     # run discovery once per N poll cycles
     "max_discover_domains": 20,   # domains scanned per discovery pass
 }
+_FEED_MAX_BYTES = 10_000_000      # a feed or sitemap read is cut here (sitemaps.org allows 50 MB)
 
-_UA = {"User-Agent": _settings_ua("feed-subscriber")}
 
 _task: Optional[asyncio.Task] = None
 _stop = asyncio.Event()
@@ -181,14 +180,18 @@ def parse_feed(content: bytes) -> tuple[list[tuple[str, Optional[datetime]]], li
 
 # ----------------------------- fetch / poll ----------------------------------
 
-async def _conditional_get(client: httpx.AsyncClient, url: str, etag: Optional[str],
-                           last_modified: Optional[str]) -> httpx.Response:
-    headers = dict(_UA)
+async def _conditional_get(url: str, etag: Optional[str],
+                           last_modified: Optional[str]) -> "crawl_policy.Fetched":
+    """A polite conditional GET (robots.txt, the site's pace, our User-Agent). No redirects are
+    followed: a feed that moves is re-enrolled at its new address by discovery, and a redirect
+    is never a way into the internal network (SSRF)."""
+    headers = {}
     if etag:
         headers["If-None-Match"] = etag
     if last_modified:
         headers["If-Modified-Since"] = last_modified
-    return await client.get(url, headers=headers)
+    return await crawl_policy.fetch(url, extra_headers=headers, timeout=20.0,
+                                    max_bytes=_FEED_MAX_BYTES, follow_redirects=False)
 
 
 async def poll_once(cfg: Optional[dict] = None) -> dict:
@@ -209,65 +212,69 @@ async def poll_once(cfg: Optional[dict] = None) -> dict:
     polled = not_modified = marked_due = new_ingested = 0
     new_pairs: list = []
 
-    async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:  # SSRF: no redirect to internal
-        for f in feeds:
-            polled += 1
-            try:
-                resp = await _conditional_get(client, f["url"], f["etag"], f["last_modified"])
-            except Exception as e:
-                await kpool.execute(
-                    "UPDATE sb_feeds SET last_polled_at=NOW(), last_status='error', error=$2 WHERE feed_id=$1::uuid",
-                    f["id"], str(e)[:500])
-                continue
-            if resp.status_code == 304:               # nothing new — the cheap, common case
-                not_modified += 1
-                await kpool.execute(
-                    "UPDATE sb_feeds SET last_polled_at=NOW(), last_status='not_modified', error=NULL "
-                    "WHERE feed_id=$1::uuid", f["id"])
-                continue
-            if resp.status_code >= 400:
-                await kpool.execute(
-                    "UPDATE sb_feeds SET last_polled_at=NOW(), last_status='error', error=$2 WHERE feed_id=$1::uuid",
-                    f["id"], f"HTTP {resp.status_code}")
-                continue
-
-            items, children = parse_feed(resp.content)
-            # A sitemap index points at child sitemaps → enroll them as feeds, poll them next round.
-            for c in children[:50]:
-                await _add_feed(kpool, c, "sitemap", added_by="auto")
-            # Newest first when dated; cap to the newest N.
-            items.sort(key=lambda it: it[1] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
-            items = items[:max_items]
-
-            for url, dt in items:
-                if dt and dt < fresh_cut:
-                    continue
-                row = await kpool.fetchrow(
-                    "SELECT source_id::text AS id, crawled_at FROM sb_sources "
-                    "WHERE canonical_url=$1 ORDER BY crawled_at DESC LIMIT 1", url)
-                if row:
-                    # Known source: mark due-now if the feed says it's newer than our last crawl
-                    # (or the date is unknown — a hash-diff in refresh_worker makes that cheap/safe).
-                    if dt is None or row["crawled_at"] is None or dt > row["crawled_at"]:
-                        await kpool.execute(
-                            "UPDATE sb_sources SET next_crawl_at=NOW() WHERE source_id=$1::uuid", row["id"])
-                        marked_due += 1
-                elif new_ingested < budget:
-                    try:
-                        nodes, _u = await crawl_graph.harvest_url(url, "", plan)
-                    except Exception as e:
-                        logger.warning(f"feed: harvest {url} failed: {e}")
-                        continue
-                    if nodes:
-                        new_pairs.extend(nodes)
-                        new_ingested += 1
-
-            etag = resp.headers.get("ETag")
-            lastmod = resp.headers.get("Last-Modified")
+    for f in feeds:
+        polled += 1
+        try:
+            resp = await _conditional_get(f["url"], f["etag"], f["last_modified"])
+        except crawl_policy.Refused as e:
             await kpool.execute(
-                "UPDATE sb_feeds SET last_polled_at=NOW(), last_status=$2, etag=$3, last_modified=$4, "
-                "items_seen=$5, new_urls=COALESCE(new_urls,0)+$6, error=NULL WHERE feed_id=$1::uuid",
-                f["id"], ("ok" if items else "empty"), etag, lastmod, len(items), new_ingested)
+                "UPDATE sb_feeds SET last_polled_at=NOW(), last_status='refused', error=$2 WHERE feed_id=$1::uuid",
+                f["id"], str(e)[:500])
+            continue
+        except Exception as e:
+            await kpool.execute(
+                "UPDATE sb_feeds SET last_polled_at=NOW(), last_status='error', error=$2 WHERE feed_id=$1::uuid",
+                f["id"], type(e).__name__)
+            continue
+        if resp.status == 304:               # nothing new — the cheap, common case
+            not_modified += 1
+            await kpool.execute(
+                "UPDATE sb_feeds SET last_polled_at=NOW(), last_status='not_modified', error=NULL "
+                "WHERE feed_id=$1::uuid", f["id"])
+            continue
+        if resp.status >= 400:
+            await kpool.execute(
+                "UPDATE sb_feeds SET last_polled_at=NOW(), last_status='error', error=$2 WHERE feed_id=$1::uuid",
+                f["id"], f"HTTP {resp.status}")
+            continue
+
+        items, children = parse_feed(resp.content)
+        # A sitemap index points at child sitemaps → enroll them as feeds, poll them next round.
+        for c in children[:50]:
+            await _add_feed(kpool, c, "sitemap", added_by="auto")
+        # Newest first when dated; cap to the newest N.
+        items.sort(key=lambda it: it[1] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+        items = items[:max_items]
+
+        for url, dt in items:
+            if dt and dt < fresh_cut:
+                continue
+            row = await kpool.fetchrow(
+                "SELECT source_id::text AS id, crawled_at FROM sb_sources "
+                "WHERE canonical_url=$1 ORDER BY crawled_at DESC LIMIT 1", url)
+            if row:
+                # Known source: mark due-now if the feed says it's newer than our last crawl
+                # (or the date is unknown — a hash-diff in refresh_worker makes that cheap/safe).
+                if dt is None or row["crawled_at"] is None or dt > row["crawled_at"]:
+                    await kpool.execute(
+                        "UPDATE sb_sources SET next_crawl_at=NOW() WHERE source_id=$1::uuid", row["id"])
+                    marked_due += 1
+            elif new_ingested < budget:
+                try:
+                    nodes, _u = await crawl_graph.harvest_url(url, "", plan)
+                except Exception as e:
+                    logger.warning(f"feed: harvest {url} failed: {e}")
+                    continue
+                if nodes:
+                    new_pairs.extend(nodes)
+                    new_ingested += 1
+
+        etag = resp.headers.get("ETag")
+        lastmod = resp.headers.get("Last-Modified")
+        await kpool.execute(
+            "UPDATE sb_feeds SET last_polled_at=NOW(), last_status=$2, etag=$3, last_modified=$4, "
+            "items_seen=$5, new_urls=COALESCE(new_urls,0)+$6, error=NULL WHERE feed_id=$1::uuid",
+            f["id"], ("ok" if items else "empty"), etag, lastmod, len(items), new_ingested)
 
     created = await crawl_graph.index_pairs(new_pairs, plan)
     _last_status.update(feeds_polled=polled, not_modified=not_modified, marked_due=marked_due,
@@ -310,33 +317,29 @@ async def discover_feeds(max_domains: int = 20) -> int:
         "  AND source_domain NOT IN (SELECT DISTINCT source_domain FROM sb_feeds WHERE source_domain IS NOT NULL) "
         "GROUP BY source_domain ORDER BY n DESC LIMIT $1", int(max_domains))
     added = 0
-    async with httpx.AsyncClient(timeout=15.0, follow_redirects=False, headers=_UA) as client:  # SSRF: no redirect to internal
-        for d in domains:
-            dom = d["source_domain"]
-            base = f"https://{dom}"
-            # robots.txt → Sitemap: lines
-            try:
-                r = await client.get(f"{base}/robots.txt")
-                if r.status_code < 400:
-                    for line in r.text.splitlines():
-                        if line.strip().lower().startswith("sitemap:"):
-                            sm = line.split(":", 1)[1].strip()
-                            if await _add_feed(kpool, sm, "sitemap"):
-                                added += 1
-            except Exception:
-                pass
-            # homepage <link rel="alternate"> RSS/Atom autodiscovery
-            try:
-                r = await client.get(base)
-                if r.status_code < 400:
-                    for tag in _LINK_RE.findall(r.text):
-                        m = _TYPE_RE.search(tag)
-                        h = _HREF_RE.search(tag)
-                        if m and h:
-                            if await _add_feed(kpool, urljoin(base + "/", h.group(1)), m.group(1).lower()):
-                                added += 1
-            except Exception:
-                pass
+    for d in domains:
+        dom = d["source_domain"]
+        base = f"https://{dom}"
+        # robots.txt → Sitemap: lines (read once by crawl_policy, which obeys the rest of it)
+        try:
+            for sm in await crawl_policy.sitemaps(base + "/"):
+                if await _add_feed(kpool, sm, "sitemap"):
+                    added += 1
+        except Exception:
+            pass
+        # homepage <link rel="alternate"> RSS/Atom autodiscovery
+        try:
+            r = await crawl_policy.fetch(base, timeout=15.0, max_bytes=1_000_000,
+                                         follow_redirects=False)
+            if r.status < 400:
+                for tag in _LINK_RE.findall(r.text):
+                    m = _TYPE_RE.search(tag)
+                    h = _HREF_RE.search(tag)
+                    if m and h:
+                        if await _add_feed(kpool, urljoin(base + "/", h.group(1)), m.group(1).lower()):
+                            added += 1
+        except Exception:
+            pass
     if added:
         logger.info(f"feeds discovery: +{added} new feeds")
     _last_status["discovered"] = added

@@ -295,26 +295,18 @@ _SITEMAP_TIMEOUT = 8.0
 
 
 async def _fetch_capped(url: str, timeout: float = _SITEMAP_TIMEOUT) -> str:
-    """GET at most _SITEMAP_BYTES, following redirects but REFUSING to leave the site. Never raises."""
-    try:
-        import httpx
-    except Exception:
-        return ""
+    """GET at most _SITEMAP_BYTES the polite way (crawl_policy: robots.txt, the site's pace, every
+    redirect hop checked), and only if it stays on the site. Never raises."""
+    import crawl_policy
     want = registrable(host_of(url))
     try:
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, max_redirects=3,
-                                     headers={"User-Agent": "NeuraBrain/1.0 (+site-card)"}) as client:
-            async with client.stream("GET", url) as r:
-                if r.status_code >= 400 or registrable(host_of(str(r.url))) != want:
-                    return ""      # a redirect off-site is not this site's sitemap
-                buf = b""
-                async for chunk in r.aiter_bytes():
-                    buf += chunk
-                    if len(buf) >= _SITEMAP_BYTES:
-                        break
-        return buf[:_SITEMAP_BYTES].decode("utf-8", "replace")
+        r = await crawl_policy.fetch(url, timeout=timeout, max_bytes=_SITEMAP_BYTES,
+                                     max_wait=timeout / 2)
+        if r.status >= 400 or registrable(host_of(r.url)) != want:
+            return ""      # a redirect off-site is not this site's sitemap
+        return r.content[:_SITEMAP_BYTES].decode("utf-8", "replace")
     except Exception as e:
-        logger.info(f"site_lookup: sitemap fetch failed for {url}: {e}")
+        logger.info(f"site_lookup: sitemap fetch failed for {url}: {type(e).__name__}")
         return ""
 
 

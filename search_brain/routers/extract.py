@@ -343,26 +343,31 @@ async def graph_extract_page(
         page_url: Optional[str] = url
         page_no, kind, verb, title = 0, "item", page_extract.KIND_VERBS["item"], ""
         existing: dict[str, dict] = {}
-        prefer_proxy = False   # once a site blocks datacenter IPs, later pages go straight to proxy
+        prefer_render = False   # once a page needed the browser render, the site's later pages go straight to it
         try:
             while page_url and page_no < max_pages:
                 page_no += 1
                 # Show skeleton cards immediately — the fetch below can be a slow browser render
-                # (client-rendered catalogs, or hard anti-bot sites that warm+rotate, ~10-20s). Without
-                # this the user stares at an empty grid; the skeletons clear as real cards arrive.
+                # (client-rendered catalogs, ~10-20s). Without this the user stares at an empty
+                # grid; the skeletons clear as real cards arrive.
                 yield "data: " + json.dumps({"type": "rendering", "text": (
                     "Fetching the page…" if page_no == 1 else f"Fetching page {page_no}…")}) + "\n\n"
-                page = await firecrawl.scrape_structured(page_url, prefer_proxy=prefer_proxy)
+                page = await firecrawl.scrape_structured(page_url, prefer_render=prefer_render)
                 if not page:
                     yield "data: " + json.dumps({"type": "note", "text": (
-                        "The page couldn't be fetched (blocked or empty)." if page_no == 1
+                        "The page couldn't be fetched (the site's robots.txt asks crawlers not to, "
+                        "it refused, or it is empty)." if page_no == 1
                         else f"Page {page_no} couldn't be fetched — stopping here.")}) + "\n\n"
                     break
-                if page.get("via") == "proxy" and not prefer_proxy:
-                    prefer_proxy = True   # this site blocks datacenter IPs — keep the proxy for its pages
+                said_no = firecrawl.answer_was_no(page)
+                if said_no:
                     yield "data: " + json.dumps({"type": "note", "text": (
-                        "This site blocks standard crawler access — switched to residential "
-                        "fetching for its pages.")}) + "\n\n"
+                        ("This site refuses automated reading, so its pages are left alone."
+                         if said_no == "refused" else "That page no longer exists.")
+                        if page_no == 1 else f"Page {page_no} couldn't be fetched — stopping here.")}) + "\n\n"
+                    break
+                if page.get("via") == "render" and not prefer_render:
+                    prefer_render = True   # this site builds its pages in the browser
                 chash = growth_audit.content_hash(page.get("markdown") or page.get("raw_html") or "")
                 if chash in seen_hashes:
                     break                                     # site loops the last page — done
@@ -376,7 +381,7 @@ async def graph_extract_page(
                     yield "data: " + json.dumps({"type": "rendering", "text": (
                         "Loading the full catalog — this page builds its products in the browser, "
                         "so give it a few seconds…")}) + "\n\n"
-                    rendered = await firecrawl.scrape_structured(page_url, prefer_proxy=True)
+                    rendered = await firecrawl.scrape_structured(page_url, prefer_render=True)
                     if rendered:
                         res2 = page_extract.extract_from_page(rendered, max_items=max_items)
                         # adopt the render when it's genuinely better — real records, or simply more
@@ -384,7 +389,7 @@ async def graph_extract_page(
                         if not page_extract.weak_extraction(res2) or (
                                 _signal_count(res2) > _signal_count(res)):
                             page, res = rendered, res2
-                            prefer_proxy = True
+                            prefer_render = True
                             chash = growth_audit.content_hash(
                                 page.get("markdown") or page.get("raw_html") or "")
                             seen_hashes.add(chash)

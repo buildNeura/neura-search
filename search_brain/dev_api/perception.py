@@ -40,7 +40,7 @@ import httpx
 from loguru import logger
 
 import billing as billing_mod
-from config import crawler_user_agent as _settings_ua
+import crawl_policy
 from ingest_guard import sanitize_source_url
 
 MAX_MEDIA_ITEMS = 4
@@ -52,7 +52,6 @@ MAX_MEDIA_ITEMS = 4
 MAX_CLUES_PER_ITEM = 16
 MAX_VIDEO_FRAMES = 4
 _FETCH_TIMEOUT = 30.0
-_FETCH_UA = {"User-Agent": _settings_ua("match-media")}
 _MODEL_TIMEOUT = 120.0
 
 _IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff")
@@ -190,18 +189,19 @@ async def _load_bytes(item: dict, max_bytes: int) -> tuple[bytes, str, str]:
     if not safe:
         raise PerceptionError(f"media url must be a public http(s) link: {url[:120]}")
     try:
-        # No redirect following: a public URL that 302s to 169.254.169.254 is the classic bypass.
-        # Identify ourselves — an anonymous client is 403'd by a lot of hosts (Wikimedia among
-        # them), which surfaced to the caller as "could not fetch media url" on a perfectly good
-        # public image. Same convention as the feed subscriber.
-        async with httpx.AsyncClient(timeout=_FETCH_TIMEOUT, follow_redirects=False,
-                                     headers=_FETCH_UA) as c:
-            r = await c.get(safe)
-            r.raise_for_status()
-            data = r.content
-            mime = mime or (r.headers.get("content-type") or "").split(";")[0]
+        # crawl_policy: robots.txt, the site's pace and our User-Agent (an anonymous client is
+        # 403'd by a lot of hosts, Wikimedia among them). No redirect following: a public URL
+        # that 302s to 169.254.169.254 is the classic bypass.
+        r = await crawl_policy.fetch(safe, timeout=_FETCH_TIMEOUT, max_bytes=max_bytes + 1,
+                                     follow_redirects=False, max_wait=_FETCH_TIMEOUT / 2)
+    except crawl_policy.Refused as e:
+        raise PerceptionError(f"not fetching media url: {e}")
     except Exception as e:
-        raise PerceptionError(f"could not fetch media url ({str(e)[:120]})")
+        raise PerceptionError(f"could not fetch media url ({type(e).__name__})")
+    if r.status >= 400:
+        raise PerceptionError(f"could not fetch media url (HTTP {r.status})")
+    data = r.content
+    mime = mime or (r.headers.get("content-type") or "").split(";")[0]
     if not data:
         raise PerceptionError(f"media url returned no bytes: {safe[:120]}")
     if len(data) > max_bytes:

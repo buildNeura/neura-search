@@ -14,8 +14,9 @@ import json
 import time
 from typing import Optional
 
-import httpx
 from loguru import logger
+
+import crawl_policy
 
 from database import get_knowledge_pool
 import billing as billing_mod
@@ -26,6 +27,7 @@ _task: Optional[asyncio.Task] = None
 _stop = asyncio.Event()
 _last = {"running": False, "checked": 0, "dead": 0, "last_at": None}
 _DEADFLAG = json.dumps([{"reason": "deadlink"}])
+_NO_VERDICT = frozenset({401, 403, 429, 503})   # the site said no or is busy, not that the page is gone
 
 
 async def _cfg() -> dict:
@@ -44,34 +46,36 @@ async def check_batch(limit: int = 20, stale_hours: int = 168) -> dict:
     checked = dead = 0
     if not rows:
         return {"checked": 0, "dead": 0}
-    import ingest_guard
-    # follow_redirects=False: a stored URL whose live page now 30x-redirects to an internal address
-    # must not be followed server-side (SSRF); re-validate the target host too, since it may have been
-    # public at ingest time but now resolve/point internal.
-    async with httpx.AsyncClient(timeout=15.0, follow_redirects=False) as client:
-        for r in rows:
-            checked += 1
+    # crawl_policy.fetch: public addresses only, robots.txt and the site's pace obeyed. No
+    # redirect is followed (a 3xx counts as alive): a stored URL whose page now redirects to an
+    # internal address must not be followed server-side (SSRF).
+    for r in rows:
+        checked += 1
+        ok = False
+        try:
+            resp = await crawl_policy.fetch(r["url"], method="HEAD", timeout=15.0,
+                                            follow_redirects=False)
+            if resp.status >= 400 and resp.status not in _NO_VERDICT:   # some hosts reject HEAD
+                resp = await crawl_policy.fetch(r["url"], timeout=15.0, max_bytes=0,
+                                                follow_redirects=False)
+            if resp.status in _NO_VERDICT:
+                continue                       # refused or busy: says nothing about the page
+            ok = resp.status < 400
+        except crawl_policy.Refused:
+            continue                           # robots.txt, not public, or pace: leave flags as-is
+        except Exception:
             ok = False
-            if not ingest_guard.sanitize_source_url(r["url"]):
-                continue                           # non-public host → skip (don't fetch), leave flags as-is
-            try:
-                resp = await client.head(r["url"])
-                if resp.status_code >= 400:        # some hosts reject HEAD → retry GET
-                    resp = await client.get(r["url"])
-                ok = resp.status_code < 400
-            except Exception:
-                ok = False
-            if ok:
-                await kpool.execute("UPDATE sb_sources SET last_seen_at=NOW() WHERE source_id=$1::uuid", r["id"])
-                await kpool.execute(
-                    "UPDATE sb_qa_nodes SET last_verified_at=NOW() WHERE source_id=$1::uuid AND status='active'", r["id"])
-            else:
-                dead += 1
-                await kpool.execute("UPDATE sb_sources SET index_status='dead' WHERE source_id=$1::uuid", r["id"])
-                await kpool.execute(
-                    "UPDATE sb_qa_nodes SET flags = COALESCE(flags,'[]'::jsonb) || $2::jsonb "
-                    "WHERE source_id=$1::uuid AND status='active' AND NOT (flags @> $2::jsonb)",
-                    r["id"], _DEADFLAG)
+        if ok:
+            await kpool.execute("UPDATE sb_sources SET last_seen_at=NOW() WHERE source_id=$1::uuid", r["id"])
+            await kpool.execute(
+                "UPDATE sb_qa_nodes SET last_verified_at=NOW() WHERE source_id=$1::uuid AND status='active'", r["id"])
+        else:
+            dead += 1
+            await kpool.execute("UPDATE sb_sources SET index_status='dead' WHERE source_id=$1::uuid", r["id"])
+            await kpool.execute(
+                "UPDATE sb_qa_nodes SET flags = COALESCE(flags,'[]'::jsonb) || $2::jsonb "
+                "WHERE source_id=$1::uuid AND status='active' AND NOT (flags @> $2::jsonb)",
+                r["id"], _DEADFLAG)
     _last.update({"checked": _last["checked"] + checked, "dead": _last["dead"] + dead, "last_at": time.time()})
     logger.info(f"link-health: checked {checked}, dead {dead}")
     return {"checked": checked, "dead": dead}

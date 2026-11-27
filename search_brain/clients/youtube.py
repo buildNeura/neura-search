@@ -10,11 +10,11 @@ grow deepen/enrich paths treat a video exactly like any other page (sanitize →
 re-embed) with zero downstream changes. Paragraphs are prefixed with a [mm:ss] timestamp, so cited
 answers can deep-link to the moment in the video (watch?v=ID&t=SECONDS).
 
-Cost: ~2 tiny HTTP requests per video — free. IP note: YouTube rate-limits datacenter IPs; on a
-block-shaped failure the fetch retries ONCE through the same residential proxy pool the
-scrape ladder uses (clients.firecrawl._proxy_url_for), so proxy bandwidth is only spent on videos
-that actually block us — mirroring the scrape ladder's cost gate. No captions / unavailable video
-→ None, and the caller keeps its snippet node (never a downgrade).
+Cost: a few small HTTP requests per video — free. Every request goes through crawl_policy like
+any other page: YouTube's robots.txt is obeyed for each address the caption library asks for,
+YouTube's pace is kept, and our own User-Agent is sent. When YouTube says no (robots.txt, a block,
+a rate limit), the video keeps its snippet node; nothing retries another way. No captions /
+unavailable video → None as well (never a downgrade).
 """
 from __future__ import annotations
 
@@ -23,7 +23,6 @@ import html as _html
 import re
 from typing import Any, Optional
 
-import httpx
 from loguru import logger
 
 # Guarded import: a container without the dep must not crash at import time — YouTube results
@@ -31,14 +30,11 @@ from loguru import logger
 try:
     import youtube_transcript_api as _yta_mod
     from youtube_transcript_api import YouTubeTranscriptApi
-    try:
-        from youtube_transcript_api.proxies import GenericProxyConfig
-    except Exception:                                      # older lib layout
-        GenericProxyConfig = None                          # type: ignore[assignment]
 except Exception:                                          # dep missing entirely
     _yta_mod = None                                        # type: ignore[assignment]
     YouTubeTranscriptApi = None                            # type: ignore[assignment]
-    GenericProxyConfig = None                              # type: ignore[assignment]
+
+import crawl_policy
 
 
 def _exc(*names: str) -> tuple:
@@ -47,7 +43,7 @@ def _exc(*names: str) -> tuple:
     return tuple(t for t in (getattr(_yta_mod, n, None) for n in names) if isinstance(t, type))
 
 
-# Preferred-language miss → fall back to ANY available track (below); give-up = a proxy won't help.
+# Preferred-language miss → fall back to ANY available track (below); give-up = no captions to get.
 _NO_ENGLISH = _exc("NoTranscriptFound")
 _GIVE_UP = _exc("TranscriptsDisabled", "NoTranscriptFound", "VideoUnavailable",
                 "AgeRestricted", "VideoUnplayable", "InvalidVideoId")
@@ -96,8 +92,6 @@ _FEED_TITLE = re.compile(r"<title>(.{0,300}?)</title>", re.S)
 _FEED_LINK = re.compile(r"<link[^>]{0,200}?href=\"(https://www\.youtube\.com/watch\?v=[^\"]{1,60})\"")
 _FEED_PUB = re.compile(r"<published>([0-9T:\-+.Z]{0,40})</published>")
 _FEED_DESC = re.compile(r"<media:description>(.{0,1200}?)</media:description>", re.S)
-_BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-               "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
 _CHANNEL_HTML_CAP = 1_500_000
 _FEED_CAP = 512_000
 
@@ -128,13 +122,40 @@ def available() -> bool:
 # ---------------------------------------------------------------------------
 # Transcript (sync lib → always called via asyncio.to_thread)
 
-def _pick_transcript(vid: str, proxy_url: Optional[str]):
-    """One fetch attempt: English first, else the first available track of any language
+class NotAllowed(Exception):
+    """crawl_policy said no to one of the caption library's requests."""
+
+
+def _polite_session(loop: asyncio.AbstractEventLoop):
+    """A requests.Session for the caption library (which runs in a worker thread) whose every
+    request is first admitted by crawl_policy on the service's event loop — robots.txt and
+    YouTube's pace — and carries our User-Agent."""
+    import requests
+    from requests.adapters import HTTPAdapter
+
+    class _Polite(HTTPAdapter):
+        def send(self, request, **kw):
+            why = asyncio.run_coroutine_threadsafe(
+                crawl_policy.admit(request.url, max_wait=20.0), loop).result(timeout=30)
+            if why:
+                raise NotAllowed(why)
+            request.headers["User-Agent"] = crawl_policy.user_agent()
+            resp = super().send(request, **kw)
+            loop.call_soon_threadsafe(crawl_policy.note_status, request.url, resp.status_code,
+                                      resp.headers.get("retry-after"))
+            return resp
+
+    s = requests.Session()
+    s.headers["User-Agent"] = crawl_policy.user_agent()
+    s.mount("https://", _Polite())
+    s.mount("http://", _Polite())
+    return s
+
+
+def _pick_transcript(vid: str, session):
+    """One fetch: English first, else the first available track of any language
     (TranscriptList iterates manually-created tracks before auto-generated ones)."""
-    kw: dict[str, Any] = {}
-    if proxy_url and GenericProxyConfig is not None:
-        kw["proxy_config"] = GenericProxyConfig(http_url=proxy_url, https_url=proxy_url)
-    api = YouTubeTranscriptApi(**kw)
+    api = YouTubeTranscriptApi(http_client=session)
     try:
         return api.fetch(vid, languages=("en", "en-US", "en-GB"))
     except _NO_ENGLISH:
@@ -142,22 +163,13 @@ def _pick_transcript(vid: str, proxy_url: Optional[str]):
         return tr.fetch() if tr is not None else None
 
 
-def _transcript(vid: str, proxy_url: Optional[str]) -> tuple[list[tuple[float, str]], str]:
-    """(segments [(start_sec, text)...], language_code). Direct first; ONE residential-proxy retry
-    on block-shaped failures. [] when the video simply has no usable captions."""
+def _transcript(vid: str, session) -> tuple[list[tuple[float, str]], str]:
+    """(segments [(start_sec, text)...], language_code). [] when the video simply has no usable
+    captions; a refusal or block raises, and the caller keeps its snippet."""
     try:
-        fetched = _pick_transcript(vid, None)
+        fetched = _pick_transcript(vid, session)
     except _GIVE_UP:
-        return [], ""                                      # no captions — a proxy won't change that
-    except Exception as e:
-        if not proxy_url:
-            raise
-        logger.info(f"youtube: direct caption fetch failed for {vid} "
-                    f"({type(e).__name__}) — retrying via residential proxy")
-        try:
-            fetched = _pick_transcript(vid, proxy_url)
-        except _GIVE_UP:
-            return [], ""
+        return [], ""                                      # no captions
     if fetched is None:
         return [], ""
     segs = [(float(getattr(s, "start", 0.0) or 0.0), str(getattr(s, "text", "") or ""))
@@ -205,12 +217,15 @@ def _format(segs: list[tuple[float, str]], title: str, channel: str) -> str:
 # oEmbed metadata (keyless, not IP-gated): title + channel + thumbnail
 
 async def _oembed(canonical: str) -> dict[str, str]:
+    import json as _json
+    from urllib.parse import urlencode
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            r = await client.get("https://www.youtube.com/oembed",
-                                 params={"url": canonical, "format": "json"})
-            r.raise_for_status()
-            d = r.json()
+        r = await crawl_policy.fetch(
+            "https://www.youtube.com/oembed?" + urlencode({"url": canonical, "format": "json"}),
+            timeout=8.0, max_bytes=64_000, max_wait=8.0)
+        if r.status >= 400:
+            return {}
+        d = _json.loads(r.text)
         return {"title": (d.get("title") or "").strip(),
                 "channel": (d.get("author_name") or "").strip(),
                 "thumbnail": (d.get("thumbnail_url") or "").strip()}
@@ -219,30 +234,18 @@ async def _oembed(canonical: str) -> dict[str, str]:
         return {}
 
 
-def _proxy_url(canonical: str) -> Optional[str]:
-    """The scrape ladder's residential proxy URL (None when unconfigured → dormant)."""
+async def _get_text(url: str, timeout: float, cap: int) -> str:
+    """One polite bounded GET (crawl_policy) returning at most `cap` characters. Never raises."""
     try:
-        from clients.firecrawl import _proxy_url_for
-        return _proxy_url_for(canonical, None)
-    except Exception:
-        return None
-
-
-async def _get_text(url: str, timeout: float, cap: int, proxy_url: Optional[str] = None) -> str:
-    """One bounded GET returning at most `cap` characters of text. Never raises."""
-    try:
-        kw: dict[str, Any] = {"timeout": timeout, "follow_redirects": True,
-                              "headers": {"User-Agent": _BROWSER_UA,
-                                          "Accept-Language": "en-US,en;q=0.9"}}
-        if proxy_url:
-            kw["proxy"] = proxy_url
-        async with httpx.AsyncClient(**kw) as client:
-            r = await client.get(url)
-            if r.status_code >= 400:
-                return ""
-            return r.text[:cap]
+        r = await crawl_policy.fetch(url, timeout=timeout, max_bytes=cap * 4,
+                                     extra_headers={"Accept-Language": "en-US,en;q=0.9"},
+                                     max_wait=timeout / 2)
+        return r.text[:cap] if r.status < 400 else ""
+    except crawl_policy.Refused as e:
+        logger.info(f"youtube: not fetching {url}: {e}")
+        return ""
     except Exception as e:
-        logger.info(f"youtube: fetch failed for {url}: {e}")
+        logger.info(f"youtube: fetch failed for {url}: {type(e).__name__}")
         return ""
 
 
@@ -269,10 +272,6 @@ async def fetch_channel(url: str, timeout: float = 20.0) -> Optional[dict[str, A
                  else f"https://www.youtube.com/{ref}" if ref.startswith("@")
                  else url.split("?")[0])
     html = await _get_text(canonical, timeout, _CHANNEL_HTML_CAP)
-    if not html:
-        purl = _proxy_url(canonical)
-        if purl:
-            html = await _get_text(canonical, timeout, _CHANNEL_HTML_CAP, proxy_url=purl)
     og = _og_map(html) if html else {}
     cid = ref if ref.startswith("UC") else ""
     if not cid and html:
@@ -335,8 +334,9 @@ async def fetch_page(url: str, timeout: float = 25.0) -> Optional[dict[str, Any]
     canonical = f"https://www.youtube.com/watch?v={vid}"
     meta_task = asyncio.ensure_future(_oembed(canonical))
     try:
+        session = _polite_session(asyncio.get_running_loop())
         segs, lang = await asyncio.wait_for(
-            asyncio.to_thread(_transcript, vid, _proxy_url(canonical)), timeout=timeout)
+            asyncio.to_thread(_transcript, vid, session), timeout=timeout)
     except Exception as e:
         meta_task.cancel()
         logger.info(f"youtube: transcript unavailable for {vid} ({type(e).__name__}: {e})")
