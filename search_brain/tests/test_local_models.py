@@ -21,6 +21,8 @@ def remote(monkeypatch):
     monkeypatch.setattr(s, "embed_batch", 32)
     monkeypatch.setattr(s, "embed_query_prefix", "")
     monkeypatch.setattr(s, "embed_document_prefix", "")
+    monkeypatch.setattr(s, "embed_truncate", False)
+    monkeypatch.setattr(s, "embed_text_suffix", "")
     monkeypatch.setattr(s, "rerank_url", "http://rerank:80")
     monkeypatch.setattr(s, "rerank_format", "tei")
     embeddings._QCACHE.clear()
@@ -61,6 +63,15 @@ def test_prefixes_are_applied_to_queries_and_documents(remote, monkeypatch):
     assert seen == [["query: refund policy"], ["passage: Returns within 45 days"]]
 
 
+def test_an_end_token_is_appended_to_every_text(remote, monkeypatch):
+    monkeypatch.setattr(remote, "embed_text_suffix", "<|endoftext|>")
+    seen = []
+    embeddings._http = httpx.AsyncClient(base_url="http://embed:80/v1", transport=_openai_embeddings(seen))
+    asyncio.run(embeddings.embed_query("refund policy"))
+    asyncio.run(embeddings.embed_documents(["Returns within 45 days"]))
+    assert seen == [["refund policy<|endoftext|>"], ["Returns within 45 days<|endoftext|>"]]
+
+
 def test_query_cache_is_keyed_by_model(remote, monkeypatch):
     seen = []
     embeddings._http = httpx.AsyncClient(base_url="http://embed:80/v1", transport=_openai_embeddings(seen))
@@ -80,6 +91,19 @@ def test_a_wrong_vector_size_is_refused_with_a_clear_message(remote, monkeypatch
     embeddings._http = httpx.AsyncClient(base_url="http://embed:80/v1", transport=_openai_embeddings([]))
     with pytest.raises(RuntimeError, match="EMBEDDING_DIM"):
         asyncio.run(embeddings.embed_documents(["a"]))
+
+
+def test_a_matryoshka_model_can_be_cut_to_the_index_size(remote, monkeypatch):
+    long = httpx.MockTransport(lambda r: httpx.Response(200, json={"data": [
+        {"index": 0, "embedding": [3.0, 4.0, 0.0, 9.0, 9.0, 9.0]}]}))
+    monkeypatch.setattr(remote, "embedding_dim", 3)
+    embeddings._http = httpx.AsyncClient(base_url="http://embed:80/v1", transport=long)
+    with pytest.raises(RuntimeError, match="EMBEDDING_DIM"):            # not without asking for it
+        asyncio.run(embeddings.embed_documents(["a"]))
+    embeddings._dim_checked = False
+    monkeypatch.setattr(remote, "embed_truncate", True)
+    [v] = asyncio.run(embeddings.embed_documents(["a"]))
+    assert v == [0.6, 0.8, 0.0]                                        # first 3 numbers, length one
 
 
 def test_a_wrong_shaped_reply_is_an_error(remote):

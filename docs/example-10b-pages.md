@@ -1,13 +1,13 @@
-# Example: a 10-billion-page search brain on $5,000 a month
+# Example: a 10-billion-page search brain on about $4,500 a month
 
 A worked example of what it takes for one company to run Neura Search over 10 billion web pages
-plus its own knowledge, on rented machines, inside a budget of $5,000 a month.
+plus its own knowledge, on rented machines, for about $4,500 a month.
 
 **Read this first.** This is an estimate, built from measurements on our own index (tens of
 thousands of pages) and from Hetzner's list prices of July 2026. Nobody has run Neura Search at
 this size. The release you can install today runs on one machine, or one machine plus as many
 crawler machines as you like. Reaching 10 billion pages on this budget also needs the six changes
-listed in [What has to be built first](#what-has-to-be-built-first). The $5,000 pays for machines,
+listed in [What has to be built first](#what-has-to-be-built-first). The $4,500 pays for machines,
 not for the people who run them.
 
 ## The company in this example
@@ -33,8 +33,8 @@ not for the people who run them.
 | BX11 (1 TB backup storage) | 2 | €3.20 | €6 | Off-machine copies of the company's own data |
 | **Total** | **35** | | **€4,146 ≈ $4,520** | |
 
-That leaves about $480 a month for price changes, one-time setup fees spread over the year, and
-the next machine you will want.
+Call it $4,500 a month. Keep some room beside it for price changes, one-time setup fees and the
+next machine you will want.
 
 ## How the numbers come out
 
@@ -81,6 +81,27 @@ pages a day, so four GPUs keep up, and reranking 5 million searches a month (abo
 fits in what is left. Heavy media work at scale (transcribing many hours of video, reading text
 in images) needs more GPUs and is not included.
 
+### Which embedding model these GPUs can run
+
+The four GPUs assume a model of about 0.6 billion parameters: BGE-M3 (bundled) or
+Qwen3-Embedding-0.6B, with 1024-number vectors. A larger model does more work for every passage
+of every page:
+
+| Model | Work per page | GPUs to keep up with the bots | Or: 10B pages with 4 GPUs takes |
+|---|---|---|---|
+| BGE-M3 or Qwen3-Embedding-0.6B | 1× | 4 × GEX44 (€736) | 2 to 3 years (the bots are the limit) |
+| Qwen3-Embedding-4B | about 7× | about 28 × GEX44 (about €5,150) | about 7 to 19 years |
+| Qwen3-Embedding-8B | about 14.5× | about 58 × GEX44 (about €10,700) | about 14 to 40 years |
+
+The 8B model was measured 14.5 times slower than the 0.6B on the same machine
+([models.md](models.md)). It runs on a GEX44 in 8-bit form (about 8.5 GB of the card's 20 GB;
+the full 16 GB weights leave too little room to work in), or on a GEX130 (48 GB, about €813 to
+€838 a month) in full; per page embedded, GEX44s cost less. So at 10 billion pages, choose a
+0.6B-class model. Qwen3-Embedding-8B suits an install the size of one company's knowledge plus a
+web slice of up to about ten million pages: one GEX44 fills that in three to eight weeks and then
+keeps up. Its
+vectors can be cut to 1024 numbers (`EMBED_TRUNCATE`), so the index stays the size planned here.
+
 ### The bots: 10 machines
 
 Measured: one machine reads about 10 to 15 pages a second, the browser renders being the slow
@@ -92,8 +113,8 @@ refuse the crawler stay out of the index at any budget.
 ## Time
 
 At 100 to 150 pages a second, 10 billion pages take about **2.1 to 3.2 years** to read once.
-Twice the crawler machines halves that, as long as the GPUs keep up, for about $630 a month more,
-which takes the total just over $5,000.
+Twice the crawler machines halves that, as long as the GPUs keep up, for about $630 a month
+more.
 
 The same rate also limits freshness. Revisiting all 10 billion pages takes as long as reading
 them the first time, so at this size the index is built once and refreshed selectively: feeds,
@@ -114,7 +135,7 @@ The release runs on one machine or a crawler fleet today. These are the changes 
    instead of one row per page.
 6. Refresh scheduling by how often each kind of page changes.
 
-## What the $5,000 does not include
+## What the $4,500 does not include
 
 - **People.** Thirty-five machines need someone who watches them and answers when one fails. Our
   July plan expected one infrastructure engineer from about a billion pages and two to four at
@@ -145,7 +166,7 @@ Hetzner's configurator before you budget.
 ## How this compares with our July plan
 
 The July plan put 10 billion pages at about €5,900 to €7,900 a month in machines. This example
-comes in under $5,000 through three choices, each with the cost named above:
+comes in at about $4,500 through three choices, each with the cost named above:
 
 1. **Less stored per page** (no raw archives, sentence vectors on demand): 7 storage machines
    instead of 12.

@@ -47,6 +47,49 @@ image tag to the matching GPU tag for much faster indexing.
 
 Hosted Voyage is also supported natively: leave `EMBED_URL` empty and set `VOYAGE_API_KEY`.
 
+### Shorter vectors and end tokens
+
+Some models are trained so their vectors can be cut short (Matryoshka models: Qwen3-Embedding,
+OpenAI text-embedding-3, nomic-embed v1.5, jina v3). Set `EMBED_TRUNCATE=true` and
+`EMBEDDING_DIM` to the size you want: Search keeps that many numbers of each vector. Shorter
+vectors make the index smaller and faster at some cost in accuracy. Never use it with a model that
+was not trained for it.
+
+Qwen3-Embedding reads its vector from an end-of-text token that Ollama and llama.cpp do not add.
+Through those servers, set `EMBED_TEXT_SUFFIX="<|endoftext|>"`. (Servers that tokenize the way
+the model card does, such as text-embeddings-inference, add it themselves.)
+
+### Which embedding model for which size
+
+The model embeds every passage of every page, so its size decides how many GPUs indexing takes.
+Search needs one model for the whole index: queries and pages must be embedded by the same one.
+
+| Model | Parameters | Vector | Work per page | Good for |
+|---|---|---|---|---|
+| BAAI/bge-m3 (bundled) | 0.57B | 1024 | 1× | any size, up to the 10B example |
+| Qwen3-Embedding-0.6B | 0.6B | 1024, can be cut shorter | about 1× | any size |
+| Qwen3-Embedding-4B | 4B | 2560, can be cut shorter | about 7× | up to hundreds of millions of pages with several GPUs |
+| Qwen3-Embedding-8B | 7.6B | 4096, can be cut shorter | about 13-15× | a company's own knowledge and a web slice of up to about ten million pages on one GPU server |
+
+Measured on one Apple M2 (16 GB, Ollama, under heavy memory load, so slow in absolute terms):
+123 passages from these docs and 30 questions whose answers sit in known passages.
+
+| Model | Tokens per second | Right passage first | In the top 5 |
+|---|---|---|---|
+| bge-m3 | 801 | 22 of 30 | 28 of 30 |
+| Qwen3-Embedding-0.6B (8-bit), end token, plain questions | 478 | 20 of 30 | 27 of 30 |
+| Qwen3-Embedding-0.6B, without the end token | | 12 of 30 | 25 of 30 |
+| Qwen3-Embedding-8B (4-bit), end token, plain questions | 30 to 33 | 24 of 30 | 29 of 30 |
+| Qwen3-Embedding-8B, the same, cut to 1024 numbers | | 23 of 30 | 28 of 30 |
+| Qwen3-Embedding-8B, without the end token | | 17 of 30 | 28 of 30 |
+
+On the same machine the 8B model was 14.5 times slower than the 0.6B, close to the ratio of their
+sizes, which is how it compares on a GPU too. Thirty questions over one set of documents is a
+small test: run your own questions over your own documents before you choose. What it showed: the 8B
+model found the right passage most often; cutting its vectors to a quarter cost one question; the
+end token matters for Qwen3 through Ollama; and plain questions did better than Qwen's suggested
+instruction line ("Instruct: ... Query:") here, so try both.
+
 ### Changing the embedding model
 
 Vectors from two models cannot be compared, so Search records which model built the index and

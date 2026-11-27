@@ -45,7 +45,14 @@ class Settings(BaseSettings):
     embedding_dim: int = 1024       # the model's vector size; the index is built to it
     embed_query_prefix: str = ""    # for models trained with prefixes, e.g. "query: " (e5)
     embed_document_prefix: str = ""  # e.g. "passage: " (e5)
+    # Appended to every text, query or document. Qwen3-Embedding reads its vector from the
+    # end-of-text token, which some servers (Ollama, llama.cpp) do not add: "<|endoftext|>".
+    embed_text_suffix: str = ""
     embed_batch: int = 32           # texts per request
+    # Models trained so their vectors can be cut short (Matryoshka: Qwen3-Embedding, OpenAI
+    # text-embedding-3, nomic-embed v1.5, jina v3...): keep the first EMBEDDING_DIM numbers of each
+    # vector. Smaller vectors make the index smaller and faster, at some cost in accuracy.
+    embed_truncate: bool = False
     # --- Reranker (optional): TEI's /rerank or the Cohere-style /rerank (Cohere, Jina, Voyage...) ---
     rerank_url: str = ""            # e.g. http://rerank:80 (TEI) or https://api.cohere.com/v2
     rerank_api_key: str = ""

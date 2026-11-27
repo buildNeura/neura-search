@@ -90,10 +90,10 @@ password). For a local try-out, give `http://localhost:8080` as the address.
 - **Developers:** MCP, the REST API, API keys, the website search box and the operator API:
   [docs/developers.md](docs/developers.md).
 
-## Example: 10 billion pages on $5,000 a month
+## Example: 10 billion pages on about $4,500 a month
 
 [docs/example-10b-pages.md](docs/example-10b-pages.md) works through one company running Neura
-Search over 10 billion web pages and its own knowledge: 35 rented Hetzner machines, about $4,520
+Search over 10 billion web pages and its own knowledge: 35 rented Hetzner machines, about $4,500
 a month at July 2026 prices, filled over two to three years, for a few thousand staff making up
 to 5 million searches a month. It shows where every machine goes, what each saving costs you,
 and what is not included (the people who run the machines, above all). It is an estimate: nobody

@@ -6,7 +6,11 @@ Text embeddings for the index and for queries: any model the operator connects.
     (http://host:11434/v1), vLLM, LM Studio, OpenAI, Azure OpenAI, Mistral, Together, DeepInfra...
     Set EMBEDDING_MODEL, EMBEDDING_DIM (the model's vector size), EMBED_API_KEY if it needs one,
     and EMBED_QUERY_PREFIX / EMBED_DOCUMENT_PREFIX for models trained with them
-    (e5: "query: " / "passage: ", nomic: "search_query: " / "search_document: ").
+    (e5: "query: " / "passage: ", nomic: "search_query: " / "search_document: "), and
+    EMBED_TEXT_SUFFIX for models that need an end token the server does not add (Qwen3-Embedding
+    through Ollama or llama.cpp: "<|endoftext|>").
+    EMBED_TRUNCATE=true keeps the first EMBEDDING_DIM numbers of a longer vector, rescaled to
+    length one: only for models trained for it (Matryoshka: Qwen3-Embedding, text-embedding-3...).
   * Otherwise VOYAGE_API_KEY: hosted Voyage (voyage-4, asymmetric query/document inputs).
 
 The model that built the index is recorded on first start; starting later with a different model
@@ -69,7 +73,8 @@ async def _remote_embed(texts: list[str], prefix: str) -> list[list[float]]:
     out: list[list[float]] = []
     step = max(1, int(settings.embed_batch or 32))
     for i in range(0, len(texts), step):
-        batch = [prefix + (t if (t or "").strip() else " ") for t in texts[i:i + step]]
+        end = settings.embed_text_suffix or ""
+        batch = [prefix + (t if (t or "").strip() else " ") + end for t in texts[i:i + step]]
         body = {"input": batch, "model": settings.active_embedding_model, "encoding_format": "float"}
         r = await _embed_server().post("/embeddings", json=body)
         r.raise_for_status()
@@ -79,14 +84,23 @@ async def _remote_embed(texts: list[str], prefix: str) -> list[list[float]]:
             raise RuntimeError("the embedding server returned an unexpected shape")
         ordered = sorted(data, key=lambda row: int(row.get("index", 0)))   # servers may answer out of order
         vecs = [row["embedding"] for row in ordered]
+        want = int(settings.embedding_dim)
+        if settings.embed_truncate and vecs and len(vecs[0]) > want:
+            vecs = [_unit(v[:want]) for v in vecs]
         if not _dim_checked:
-            if len(vecs[0]) != int(settings.embedding_dim):
+            if len(vecs[0]) != want:
                 raise RuntimeError(f"the embedding model returns {len(vecs[0])}-dimension vectors but "
                                    f"EMBEDDING_DIM is {settings.embedding_dim}; set it to {len(vecs[0])} "
                                    f"on a fresh index (see docs/models.md)")
             _dim_checked = True
         out.extend(vecs)
     return out
+
+
+def _unit(v: list[float]) -> list[float]:
+    """The vector rescaled to length one, so a shortened vector still compares by cosine."""
+    norm = sum(x * x for x in v) ** 0.5 or 1.0
+    return [x / norm for x in v]
 
 
 async def embed_documents(texts: list[str]) -> list[list[float]]:
