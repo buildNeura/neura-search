@@ -75,8 +75,7 @@ section.band{background:var(--sand)}
 .top .in{max-width:1480px;height:100%;margin:0 auto;padding-inline:16px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
 @media(min-width:768px){.top .in{padding-inline:24px}}
 .brand{display:flex;align-items:center;gap:9px;justify-self:start;font-weight:500;letter-spacing:-.01em;text-decoration:none;white-space:nowrap}
-.logo{width:24px;height:24px;flex:none;border-radius:6px;background:#121118;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);display:grid;place-items:center;overflow:hidden}
-.logo img{width:21px;height:21px;display:block}
+.logo{width:24px;height:24px;flex:none;border-radius:6px;background:url(brand/neura-favicon.svg) center/cover no-repeat}
 .links{display:flex;gap:2px;grid-column:2;justify-self:center}
 .links a{font-size:15px;font-weight:500;letter-spacing:-.01em;text-decoration:none;padding:6px 12px;border-radius:6px;border:1px solid transparent;transition:border-color .2s,background-color .2s}
 .links a:hover{border-color:var(--line);background:color-mix(in srgb,var(--line) 40%,transparent)}
@@ -141,7 +140,7 @@ section.band{background:var(--sand)}
 .tag .leds i:nth-child(3){--c:#9fb0f5;--d:#2563eb;animation-delay:.7s}
 @keyframes lamp{50%{opacity:.45}}
 
-/* two views of How it works: the real graph view, and how an answer is made */
+/* How it works: recordings of graph search, reasoning and the workbench, and how an answer is made */
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 auto 22px}
 .tabs button{font:500 .9rem/1 var(--sans);letter-spacing:-.01em;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;transition:background-color .2s,border-color .2s,color .2s,scale .16s var(--press)}
 .tabs button:hover{border-color:var(--rule)}
@@ -300,7 +299,6 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
 .fline{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;margin-top:40px;padding-top:20px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--quiet)}
 .fline .brand{color:var(--ink);font-size:.875rem}
 .fline .logo{width:20px;height:20px;border-radius:5px}
-.fline .logo img{width:17px;height:17px}
 .fline .end{margin-left:auto}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .fade{opacity:1;transition:none}.tag .leds i{animation:none}}
 </style>
@@ -309,7 +307,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
 <div class="guides" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
 <header class="top"><div class="in">
-  <a class="brand" href="#top"><span class="logo"><img src="brand/neura-favicon.svg" alt="" width="21" height="21"></span>Neura Search</a>
+  <a class="brand" href="#top"><span class="logo" aria-hidden="true"></span>Neura Search</a>
   <nav class="links" aria-label="Sections">
     <a href="#how">How it works</a>
     <a href="#brain">Company brain</a>
@@ -353,7 +351,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     <p class="sub">The web, your people's research and your company's knowledge go into one index. Out comes an answer with numbered sources you can open.</p>
   </div>
   <div class="tabs" role="tablist" aria-label="Two views of how it works">
-    <button type="button" role="tab" id="t-graph" aria-controls="tab-graph" aria-selected="true">The graph view</button>
+    <button type="button" role="tab" id="t-graph" aria-controls="tab-graph" aria-selected="true">Graph search</button>
     <button type="button" role="tab" id="t-reason" aria-controls="tab-reason" aria-selected="false" tabindex="-1">Reasoning</button>
     <button type="button" role="tab" id="t-bench" aria-controls="tab-bench" aria-selected="false" tabindex="-1">Workbench</button>
     <button type="button" role="tab" id="t-flow" aria-controls="tab-flow" aria-selected="false" tabindex="-1">How an answer is made</button>
@@ -612,7 +610,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     </ul></div>
   </div>
   <div class="fline">
-    <span class="brand"><span class="logo"><img src="brand/neura-favicon.svg" alt="" width="17" height="17"></span>Neura Search</span>
+    <span class="brand"><span class="logo" aria-hidden="true"></span>Neura Search</span>
     <span>Built by Karthik Ramalingam. Free software under the AGPL-3.0.</span>
     <span class="end">The open research library.</span>
   </div>

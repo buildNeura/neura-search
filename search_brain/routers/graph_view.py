@@ -1945,11 +1945,11 @@ _HTML = """<!doctype html>
 <html><head><meta charset="utf-8"><title>Neura — Knowledge Graph</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <!-- Brand favicons — served by the frontend at /brand (outside the /brain basic-auth gate) -->
-<link rel="icon" type="image/svg+xml" href="/brand/favicon/neura-favicon.svg?v=3">
+<link rel="icon" type="image/svg+xml" href="/brand/favicon/neura-favicon.svg?v=4">
 <link rel="icon" href="/favicon.ico?v=3" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon/neura-favicon-32.png?v=3">
-<link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon/neura-favicon-16.png?v=3">
-<link rel="apple-touch-icon" href="/brand/favicon/neura-favicon-180.png?v=3">
+<link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon/neura-favicon-32.png?v=4">
+<link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon/neura-favicon-16.png?v=4">
+<link rel="apple-touch-icon" href="/brand/favicon/neura-favicon-180.png?v=4">
 <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
 <!-- fcose: force-directed organic layout (proper knowledge-graph look, not rigid cose lines) + deps -->
 <script src="https://unpkg.com/layout-base@2.0.1/layout-base.js"></script>
