@@ -33,7 +33,8 @@ not for the people who run them.
 | BX11 (1 TB backup storage) | 2 | €3.20 | €6 | Off-machine copies of the company's own data |
 | **Total** | **35** | | **€4,146 ≈ $4,520** | |
 
-Call it $4,500 a month. Keep some room beside it for price changes, one-time setup fees and the
+Call it $4,500 a month. (Hetzner has since replaced the GEX44 with the GEX45, a 24 GB RTX PRO
+4000 Blackwell card at €214 a month; four of those bring the total to about $4,650.) Keep some room beside it for price changes, one-time setup fees and the
 next machine you will want.
 
 ## How the numbers come out
@@ -84,23 +85,37 @@ in images) needs more GPUs and is not included.
 ### Which embedding model these GPUs can run
 
 The four GPUs assume a model of about 0.6 billion parameters: BGE-M3 (bundled) or
-Qwen3-Embedding-0.6B, with 1024-number vectors. A larger model does more work for every passage
-of every page:
+Qwen3-Embedding-0.6B. A larger model does more work for every passage of every page. At about
+2,000 tokens to embed per page (some 11 passages), 10 billion pages are about 20 trillion tokens.
 
-| Model | Work per page | GPUs to keep up with the bots | Or: 10B pages with 4 GPUs takes |
+| Model | Work per page | GPU time for 10B pages | Whole stack, built over two years |
 |---|---|---|---|
-| BGE-M3 or Qwen3-Embedding-0.6B | 1× | 4 × GEX44 (€736) | 2 to 3 years (the bots are the limit) |
-| Qwen3-Embedding-4B | about 7× | about 28 × GEX44 (about €5,150) | about 7 to 19 years |
-| Qwen3-Embedding-8B | about 14.5× | about 58 × GEX44 (about €10,700) | about 14 to 40 years |
+| BGE-M3 or Qwen3-Embedding-0.6B | 1× | about $21,000 | this example, about $4,500 a month |
+| Qwen3-Embedding-4B | about 7× | about $160,000 to $240,000 | about $10,500 to $14,000 a month |
+| Qwen3-Embedding-8B | about 14.5× | about $305,000 to $460,000 | about $17,000 to $23,500 a month |
 
-The 8B model was measured 14.5 times slower than the 0.6B on the same machine
-([models.md](models.md)). It runs on a GEX44 in 8-bit form (about 8.5 GB of the card's 20 GB;
-the full 16 GB weights leave too little room to work in), or on a GEX130 (48 GB, about €813 to
-€838 a month) in full; per page embedded, GEX44s cost less. So at 10 billion pages, choose a
-0.6B-class model. Qwen3-Embedding-8B suits an install the size of one company's knowledge plus a
-web slice of up to about ten million pages: one GEX44 fills that in three to eight weeks and then
-keeps up. Its
-vectors can be cut to 1024 numbers (`EMBED_TRUNCATE`), so the index stays the size planned here.
+How the 8B row was worked out (prices of November 2026, before VAT, $1.09 per euro):
+
+- Speed: about 36,600 tokens a second on one H100 (vLLM, BF16, 500-token inputs, as published
+  by Baseten). Other GPUs are scaled from it by their BF16 compute, an estimate within perhaps
+  30%; an independent paper measured 29,300 on an H100, which would add a quarter to the costs.
+- Cheapest GPU time: RunPod's community cloud with RTX 6000 Ada (48 GB, $0.74 an hour, about
+  13,500 tokens a second each) or RTX 4090 ($0.34, about 6,100): about $305,000 for the whole
+  index. Hetzner's GEX430 (four RTX PRO 6000 Blackwell Max-Q, €3,599 a month, Helsinki) comes to
+  about $460,000, H100s on RunPod's secure cloud to about $665,000.
+- Two years means about 24 RTX 6000 Ada (or 5 GEX430) running throughout, beside the rest of
+  the stack. One year doubles the GPUs and needs about 26 crawler machines: about $30,500 to
+  $44,000 a month. The total GPU time hardly changes with speed; only how many run at once.
+- Serving the model in 8-bit (FP8) is about 1.5 times faster, so about a third cheaper.
+- Not included: Hetzner setup fees (a month's price per GPU server), moving the page text to
+  RunPod and the vectors back, and, after the build, re-embedding pages that change (re-embedding
+  1% of the index a month is about six RTX 6000 Ada, some $3,000 a month).
+
+So at 10 billion pages, choose a 0.6B-class model. Qwen3-Embedding-8B suits an install the size
+of one company's knowledge plus a web slice of up to about ten million pages: one GPU server
+(Hetzner GEX45 or GEX63) fills that in weeks and then keeps up. Its vectors can be cut to 1024
+numbers (`EMBED_TRUNCATE`), so the index stays the size planned here. Measured speed and accuracy
+of these models: [models.md](models.md).
 
 ### The bots: 10 machines
 
