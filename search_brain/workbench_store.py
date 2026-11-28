@@ -59,7 +59,10 @@ async def ensure_schema() -> None:
         return
     pool = await get_pool()
     async with pool.acquire() as conn:
-        await conn.execute(_SCHEMA)
+        async with conn.transaction():
+            # Two first requests at once would both create the tables and one would fail.
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtext('sb_workbenches schema'))")
+            await conn.execute(_SCHEMA)
     _ready = True
 
 

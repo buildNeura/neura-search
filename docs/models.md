@@ -259,6 +259,7 @@ Search needs one model for the whole index: queries and pages must be embedded b
 
 | Model | Parameters | Vector | Work per page | Good for |
 |---|---|---|---|---|
+| BAAI/bge-m3 | 0.57B | 1024 | about 1× | any size; on DeepInfra it costs as much as 8B |
 | Qwen3-Embedding-0.6B (bundled) | 0.6B | 1024, can be cut shorter | 1× | any size; the cheapest on your own GPUs |
 | Qwen3-Embedding-4B | 4B | 2560, can be cut shorter | about 7× | between the two; not in our test |
 | Qwen3-Embedding-8B (default, on DeepInfra) | 7.6B | 4096, can be cut shorter | about 14.5× | the most accurate in our test; on DeepInfra any size, on your own GPU server a company's knowledge and up to about ten million web pages |
@@ -268,6 +269,7 @@ Measured on one Apple M2 (16 GB, Ollama, under heavy memory load, so slow in abs
 
 | Model | Tokens per second | Right passage first | In the top 5 |
 |---|---|---|---|
+| BGE-M3 | 801 | 22 of 30 | 28 of 30 |
 | Qwen3-Embedding-0.6B (8-bit), end token, plain questions | 478 | 20 of 30 | 27 of 30 |
 | Qwen3-Embedding-0.6B, without the end token | | 12 of 30 | 25 of 30 |
 | Qwen3-Embedding-8B (4-bit), end token, plain questions | 30 to 33 | 24 of 30 | 29 of 30 |
@@ -385,7 +387,15 @@ video or audio files you already have; your speech-to-text model transcribes the
 
 Search decides "this result really matches" with similarity cutoffs. **They were tuned with the
 Voyage voyage-4 model.** Other models score on different scales, so with yours the defaults may
-let unrelated results through or hide real ones. They are all settings:
+let unrelated results through or hide real ones.
+
+For **Qwen3-Embedding-8B cut to 1024 numbers** (the default), we measured on our test install:
+passages that answer a question scored 0.74 to 0.87, and the best passages for unrelated
+questions 0.40 to 0.46, so the 0.45 defaults let one unrelated result through. Setting
+`CONFIDENCE_THRESHOLD`, `VIEWER_RELEVANCE_THRESHOLD` and `FALLBACK_RELEVANCE_THRESHOLD` to 0.55
+kept every real result and dropped the unrelated ones. Check with your own documents.
+
+They are all settings:
 
 | Setting | Default | Decides |
 |---|---|---|

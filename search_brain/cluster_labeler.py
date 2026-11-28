@@ -102,13 +102,18 @@ async def label_pending(plan=None, limit: int = _BATCH) -> int:
 async def refresh_paths() -> None:
     """Recompute each node's cluster_path ("Parent / Child") from the CURRENT cluster labels,
     so LLM names show in the breadcrumb immediately (rebuild writes paths before naming runs)."""
+    from graph.analytics import _REBUILD_LOCK
     pool = await get_knowledge_pool()
-    await pool.execute(
-        """UPDATE sb_qa_nodes n
-           SET cluster_path = COALESCE(p.label || ' / ', '') || c.label
-           FROM sb_clusters c
-           LEFT JOIN sb_clusters p ON p.cluster_id = c.parent_cluster_id
-           WHERE n.cluster_id = c.cluster_id AND c.label IS NOT NULL""")
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            # The same lock as the analytics rebuild: both rewrite every node, and at once they deadlock.
+            await conn.execute("SELECT pg_advisory_xact_lock($1)", _REBUILD_LOCK)
+            await conn.execute(
+                """UPDATE sb_qa_nodes n
+                   SET cluster_path = COALESCE(p.label || ' / ', '') || c.label
+                   FROM sb_clusters c
+                   LEFT JOIN sb_clusters p ON p.cluster_id = c.parent_cluster_id
+                   WHERE n.cluster_id = c.cluster_id AND c.label IS NOT NULL""")
 
 
 async def _drain() -> None:

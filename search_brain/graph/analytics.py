@@ -171,7 +171,29 @@ def _build_parents(assigns: list[dict], rel: dict[str, list[tuple[str, float]]],
     return parent_assigns, child_parent
 
 
+_REBUILD_LOCK = 0x5EA2C4A1   # pg_advisory_lock key: one analytics rebuild at a time, across every process
+_local_lock: "asyncio.Lock | None" = None
+
+
 async def rebuild_analytics() -> dict[str, int]:
+    """One rebuild at a time, across every process: two at once update the same node and cluster rows
+    in different orders and deadlock (each upload and the background workers start one)."""
+    global _local_lock
+    if _local_lock is None:
+        _local_lock = asyncio.Lock()
+    # In-process first, so one process never holds several pool connections waiting on the database
+    # lock (the rebuild itself needs another connection; waiting ones could starve it).
+    async with _local_lock:
+        pool = await get_pool()
+        async with pool.acquire() as lock_conn:
+            await lock_conn.execute("SELECT pg_advisory_lock($1)", _REBUILD_LOCK)
+            try:
+                return await _rebuild_analytics()
+            finally:
+                await lock_conn.execute("SELECT pg_advisory_unlock($1)", _REBUILD_LOCK)
+
+
+async def _rebuild_analytics() -> dict[str, int]:
     """Recompute PageRank + communities from the current edge set and persist them.
     Clusters get **stable ids** (matched to the prior build by membership overlap) so their
     LLM label/summary + hierarchy survive across rebuilds; only new or significantly-changed

@@ -9,14 +9,14 @@ Every picture below is Neura Search running on one laptop (an Apple M2 with 16 G
 - 11 documents from **Example Labs, a made-up company**: a lab report, a helpdesk ticket, meeting
   notes, two people's research notes and so on. They are written for this tour.
 
-**The models**
-- Embeddings: BAAI/bge-m3 through Ollama.
-- Chat and reasoning: DeepSeek V4 Pro on DeepInfra, connected as an OpenAI-compatible server
-  (`LLM_BASE_URL`, `LLM_MODEL`; see [models.md](models.md)). Any chat model you connect does the
-  same jobs.
-- Score cutoffs were set for bge-m3, as [models.md](models.md#score-cutoffs-check-them-for-your-embedding-model) describes.
+**The models**: the defaults, from one DeepInfra key and nothing else.
+- Embeddings: Qwen3-Embedding-8B, vectors cut to 1024 numbers.
+- Reranking: Qwen3-Reranker-8B.
+- Chat and reasoning: DeepSeek V4 Pro.
+- The three 0.45 score cutoffs were set to 0.55 for this model, as
+  [models.md](models.md#score-cutoffs-check-them-for-your-embedding-model) describes.
 
-**The whole workflow, recorded.** The question typed, its 14 results highlighted as their own
+**The whole workflow, recorded.** The question typed, its 13 results highlighted as their own
 graph, then Reason walking that graph to an answer with its sources (the reasoning part sped up). [Full quality (MP4)](../site/shots/reason.mp4).
 
 ![A recording: search, highlight the results as a graph, then Reason to a cited answer.](images/workflow.webp)
@@ -31,20 +31,21 @@ graph, then Reason walking that graph to an answer with its sources (the reasoni
 
 ![The home screen: the knowledge graph and a search box under "Ask a living brain."](images/home.webp)
 
-**A question and its results as a graph.** "Why do battery cells lose capacity?" finds 14
-results: the lab's own report first (0.87), then Wikipedia's "Capacity loss" (0.73), then a
-finding the team confirmed. "Highlight these results on the graph" lays them out as their own
+**A question and its results as a graph.** "Why do battery cells lose capacity?" finds 13
+results: the lab's own report first (0.87), then a colleague's research note (0.83), then the notes
+of the team's cell review meeting. "Highlight these results on the graph" lays them out as their own
 connected set, ready to analyse, compare, focus, collect or open in the workbench.
 
-![The 14 results highlighted as a graph, with the results panel and the selection actions.](images/search-graph.webp)
+![The 13 results highlighted as a graph, with the results panel and the selection actions.](images/search-graph.webp)
 
 **One piece of knowledge.** Who may see it (company), its theme, its influence, when it was
 checked, the entities in it, and the related findings, each with its strength.
 
 ![The Lab report Q3 node with its labels, full text and related findings.](images/node.webp)
 
-**Themes.** The install groups what it knows into clusters by itself; here, ten themes such as
-capacity, thermal runaway, SEI and state of health.
+**Themes.** The install groups what it knows into clusters by itself, and the chat model names
+them: here ten themes in two groups, such as "Battery capacity loss analysis", "Solid Electrolyte
+Interphase" and "Thermal Runaway Phenomena".
 
 ![The clusters panel listing themes and how many pieces each holds.](images/clusters.webp)
 
@@ -72,7 +73,7 @@ suggested follow-ups.
 
 Open any selection in the workbench: more than thirty views, from distributions to regression, and every chart exports to PNG and its table to CSV.
 
-![The workbench overview: 14 pieces analysed, 43 links, 3 clusters, and the pipeline of analyses.](images/workbench-overview.webp)
+![The workbench overview: 13 pieces analysed, 45 links, 2 clusters, and the pipeline of analyses.](images/workbench-overview.webp)
 
 ![Embedding map: each piece placed by meaning, coloured by cluster.](images/workbench-map.webp)
 
@@ -88,7 +89,7 @@ conflicts and gaps.
 
 ![Interpret: an AI note on the overview, with a box for follow-up questions.](images/workbench-interpret.webp)
 
-![Insights: a report of themes and agreements across the 14 pieces.](images/workbench-insights.webp)
+![Insights: a report of themes and agreements across the 13 pieces.](images/workbench-insights.webp)
 
 **Your own data.** The same workbench on a CSV you paste or upload; here, Example Labs' made-up
 field data of battery capacity by month and climate.

@@ -123,12 +123,14 @@ its full 4096 numbers the index and its machines would be about four times large
 
 | Embedding model | Right passage first, our test | DeepInfra API | RunPod RTX 6000 Ada | RunPod H100 | RunPod B200 | Hetzner GEX45 | Hetzner GEX430 |
 |---|---|---|---|---|---|---|---|
+| BGE-M3 | 22 of 30 right first | $200,000 | $21,033 | $28,141 | $27,498 | $39,547 | $95,014 |
 | Qwen3-Embedding-0.6B | 20 of 30 right first | $100,000 | $21,033 | $28,141 | $27,498 | $39,547 | $95,014 |
 | Qwen3-Embedding-4B | not tested | $200,000 | $147,231 | $196,985 | $192,484 | $248,582 | $285,041 |
 | Qwen3-Embedding-8B | 23 of 30 right first (24 at full size) | $200,000 | $304,979 | $408,039 | $398,716 | $508,464 | $475,068 |
 
-DeepInfra charges by the token ($0.005 a million tokens for 0.6B in its batch tier, $0.01 for 4B in
-batch and for 8B). On your own GPUs the cost is GPU time: for the smaller models a rented GPU is far
+DeepInfra charges by the token ($0.005 a million tokens for Qwen3-Embedding-0.6B in its batch tier,
+$0.01 for 4B in batch, for 8B and for BGE-M3). BGE-M3 (0.57B parameters, 1024 numbers) is taken as fast
+as the 0.6B model on a GPU. On your own GPUs the cost is GPU time: for the smaller models a rented GPU is far
 cheaper than the API, for 8B the API is cheaper than any GPU we priced. Hetzner's GPU servers are
 rented by the month, so their figures are whole machines for the whole build.
 
@@ -148,8 +150,8 @@ A search without a reranker still works; its results come in a good order, just 
 
 The one published measurement: **36,625 tokens a second on one H100** for Qwen3-Embedding-8B (vLLM,
 BF16, 500-token inputs; Baseten, updated November 2026). Every other GPU is scaled from the H100 by
-its BF16 compute: an estimate, within perhaps 30%. The 0.6B model is taken as about 14.5 times and
-the 4B model about 2 times faster than 8B, in proportion to their size; a reranker is taken to read
+its BF16 compute: an estimate, within perhaps 30%. The 0.6B model and BGE-M3 are taken as about 14.5
+times and the 4B model about 2 times faster than 8B, in proportion to their size; a reranker is taken to read
 as fast as the embedding model of its size.
 
 | Where | Price | Qwen3-Embedding-8B, tokens a second per machine |
@@ -173,14 +175,14 @@ pages in the first week or two, and a billion in about three months.
 ### Building faster or slower
 
 The crawlers set the pace (each reads 10 to 15 pages a second). With the embedding model and the
-reranker of the same size, both on DeepInfra:
+reranker of the same size (Qwen3-Reranker-0.6B with BGE-M3), both on DeepInfra:
 
-| Build time | Pages a second | Crawler machines | Machines a month | With Qwen3-0.6B | With Qwen3-4B | With Qwen3-8B |
-|---|---|---|---|---|---|---|
-| 3 years | 106 | 9 | $6,696 | $9,854 a month, $354,750 in all | $13,202 a month, $475,270 in all | $14,152 a month, $509,470 in all |
-| 2 years | 159 | 13 | $7,132 | $11,679 a month, $280,298 in all | $16,416 a month, $393,978 in all | $17,366 a month, $416,778 in all |
-| 1 year | 317 | 26 | $8,548 | $17,262 a month, $207,141 in all | $26,165 a month, $313,981 in all | $27,115 a month, $325,381 in all |
-| 6 months | 635 | 51 | $11,271 | $28,318 a month, $169,908 in all | $45,555 a month, $273,328 in all | $46,505 a month, $279,028 in all |
+| Build time | Pages a second | Crawler machines | Machines a month | With BGE-M3 | With Qwen3-Embedding-0.6B | With Qwen3-Embedding-4B | With Qwen3-Embedding-8B |
+|---|---|---|---|---|---|---|---|
+| 3 years | 106 | 9 | $6,696 | $12,632 a month | $9,854 a month | $13,202 a month | $14,152 a month |
+| 2 years | 159 | 13 | $7,132 | $15,846 a month | $11,679 a month | $16,416 a month | $17,366 a month |
+| 1 year | 317 | 26 | $8,548 | $25,595 a month | $17,262 a month | $26,165 a month | $27,115 a month |
+| 6 months | 635 | 51 | $11,271 | $44,985 a month | $28,318 a month | $45,555 a month | $46,505 a month |
 
 A faster build costs less in all, because storage and the index (most of the machines) are rented
 in full from the first month. A faster build also needs broader seeds: at a year's pace the bots

@@ -38,10 +38,10 @@ and the index is yours.
 ## Screenshots
 
 Taken on a test install on one laptop: ten Wikipedia articles on batteries, documents from a
-made-up company, BGE-M3 for embeddings (through Ollama) and DeepSeek V4 Pro for chat and reasoning.
+made-up company, and the default models from one DeepInfra key: Qwen3-Embedding-8B, Qwen3-Reranker-8B and DeepSeek V4 Pro.
 Every feature, with notes on how it was set up: [docs/screenshots.md](docs/screenshots.md).
 
-**Search, then reason.** The question finds 14 results; highlighted, they form their own graph;
+**Search, then reason.** The question finds 13 results; highlighted, they form their own graph;
 Reason walks that graph to an answer with its sources (the reasoning part sped up;
 [full quality](site/shots/reason.mp4)).
 
@@ -134,18 +134,19 @@ pages, so it decides much of the bill. Embedding them all once:
 
 | Embedding model | Right passage first, our test | On DeepInfra | On the cheapest rented GPU |
 |---|---|---|---|
+| BGE-M3 | 22 of 30 right first | $200,000 | $21,033 |
 | Qwen3-Embedding-0.6B | 20 of 30 right first | $100,000 | $21,033 |
 | Qwen3-Embedding-4B | not tested | $200,000 | $147,231 |
 | Qwen3-Embedding-8B | 23 of 30 right first (24 at full size) | $200,000 | $304,979 |
 
-The whole install a month, with the reranker of the same size, both on DeepInfra:
+The whole install a month, with the Qwen3 reranker of the same size (0.6B with BGE-M3), both on DeepInfra:
 
-| Build time | Qwen3-Embedding-0.6B | Qwen3-Embedding-4B | Qwen3-Embedding-8B (default) |
-|---|---|---|---|
-| 3 years | $9,854 a month | $13,202 a month | $14,152 a month |
-| 2 years | $11,679 a month | $16,416 a month | $17,366 a month |
-| 1 year | $17,262 a month | $26,165 a month | $27,115 a month |
-| 6 months | $28,318 a month | $45,555 a month | $46,505 a month |
+| Build time | BGE-M3 | Qwen3-Embedding-0.6B | Qwen3-Embedding-4B | Qwen3-Embedding-8B (default) |
+|---|---|---|---|---|
+| 3 years | $12,632 a month | $9,854 a month | $13,202 a month | $14,152 a month |
+| 2 years | $15,846 a month | $11,679 a month | $16,416 a month | $17,366 a month |
+| 1 year | $25,595 a month | $17,262 a month | $26,165 a month | $27,115 a month |
+| 6 months | $44,985 a month | $28,318 a month | $45,555 a month | $46,505 a month |
 
 A faster build costs less in all, because storage and the index are rented in full from the
 first month. Prices are list prices of 27 and 28 November 2026 (Hetzner, DeepInfra, RunPod),

@@ -98,3 +98,27 @@ def test_the_deepinfra_reranker_format(monkeypatch):
     order = asyncio.run(reranker._scored_order("why", ["a", "b", "c"], "x"))
     assert order == [1, 2, 0]
     assert seen["path"] == "/v1/inference/Qwen/Qwen3-Reranker-8B" and seen["body"] == {"queries": ["why"], "documents": ["a", "b", "c"]}
+
+
+def test_analytics_rebuilds_run_one_at_a_time(monkeypatch):
+    """Two rebuilds at once deadlocked in Postgres (seen loading 113 documents in a row)."""
+    from graph import analytics
+    log, running = [], {"now": 0, "most": 0}
+    class Conn:
+        async def execute(self, sql, *a): log.append(sql.split("(")[0])
+    class Acq:
+        async def __aenter__(self): return Conn()
+        async def __aexit__(self, *e): return False
+    class Pool:
+        def acquire(self): return Acq()
+    async def pool(): return Pool()
+    async def body():
+        running["now"] += 1; running["most"] = max(running["most"], running["now"])
+        await asyncio.sleep(0.01); running["now"] -= 1; return {"nodes": 1, "communities": 1}
+    monkeypatch.setattr(analytics, "get_pool", pool)
+    monkeypatch.setattr(analytics, "_rebuild_analytics", body)
+    monkeypatch.setattr(analytics, "_local_lock", None)
+    async def three(): return await asyncio.gather(*(analytics.rebuild_analytics() for _ in range(3)))
+    assert len(asyncio.run(three())) == 3
+    assert running["most"] == 1
+    assert log == ["SELECT pg_advisory_lock", "SELECT pg_advisory_unlock"] * 3

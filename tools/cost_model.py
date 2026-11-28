@@ -6,8 +6,8 @@
 Every price is a list price of 27-28 November 2026, before VAT, euros at 1.10 dollars. GPU speeds for
 Qwen3-Embedding-8B are measured on an H100 (36,625 tokens a second, vLLM, BF16) and estimated for the
 other GPUs from their BF16 throughput; the smaller models are taken as faster in proportion to their size
-(0.6B about 14.5 times, 4B about 2 times). A reranker is taken to read as fast as the embedding model of
-its size. These are estimates, not measurements of a running 10-billion-page install.
+(0.6B about 14.5 times, 4B about 2 times); BGE-M3 (0.57B) is taken as fast as the 0.6B model. A reranker is
+taken to read as fast as the embedding model of its size. These are estimates, not measurements of a running 10-billion-page install.
 """
 from __future__ import annotations
 
@@ -27,9 +27,12 @@ HOURS_A_MONTH = 730
 SECONDS_A_MONTH = HOURS_A_MONTH * 3600
 SPEECH_GPU = 214 * EUR                                 # one GEX45 kept on for speech to text
 
-MODELS = ["0.6B", "4B", "8B"]
-SPEED = {"0.6B": 14.5, "4B": 14.5 / 7, "8B": 1.0}       # how much faster than 8B
-ACCURACY = {"0.6B": "20 of 30 right first", "4B": "not tested", "8B": "23 of 30 right first (24 at full size)"}
+MODELS = ["bge-m3", "0.6B", "4B", "8B"]                # embedding models; "bge-m3" is BAAI/bge-m3
+RERANKERS = ["0.6B", "4B", "8B"]                       # Qwen3-Reranker sizes
+SPEED = {"bge-m3": 14.5, "0.6B": 14.5, "4B": 14.5 / 7, "8B": 1.0}   # how much faster than 8B
+ACCURACY = {"bge-m3": "22 of 30 right first", "0.6B": "20 of 30 right first", "4B": "not tested",
+            "8B": "23 of 30 right first (24 at full size)"}
+NAMES = {"bge-m3": "BGE-M3", "0.6B": "Qwen3-Embedding-0.6B", "4B": "Qwen3-Embedding-4B", "8B": "Qwen3-Embedding-8B"}
 
 # Where a model runs. thr8b = Qwen3-Embedding-8B tokens a second on one machine; est = estimated.
 OFFERS = {
@@ -41,7 +44,7 @@ OFFERS = {
     "gex430": {"name": "Hetzner GEX430", "kind": "monthly", "price": 3_599 * EUR, "thr8b": 65_029, "est": True},
 }
 # DeepInfra list prices, dollars a million tokens (the cheaper of its normal and batch tiers).
-API_EMBED = {"0.6B": 0.005, "4B": 0.01, "8B": 0.01}
+API_EMBED = {"bge-m3": 0.01, "0.6B": 0.005, "4B": 0.01, "8B": 0.01}
 API_RERANK = {"0.6B": 0.01, "4B": 0.025, "8B": 0.05}
 
 # Everything but the GPUs (storage, vector index, serving, bots, monitoring, backup), a month, by build time.
@@ -94,20 +97,20 @@ def tables() -> str:
     out.append("| Embedding model | " + " | ".join(OFFERS[k]["name"] for k in OFFERS) + " |")
     out.append("|---|" + "---|" * len(OFFERS))
     for m in MODELS:
-        out.append(f"| Qwen3-Embedding-{m} | " + " | ".join(usd(embed_total(m, k, 24)) for k in OFFERS) + " |")
+        out.append(f"| {NAMES[m]} | " + " | ".join(usd(embed_total(m, k, 24)) for k in OFFERS) + " |")
     out.append("")
     rer = ["deepinfra", "gex45", "rp-h100", "rp-b200"]
     out.append("| Reranker | " + " | ".join(OFFERS[k]["name"] for k in rer) + " |")
     out.append("|---|" + "---|" * len(rer))
-    for m in MODELS:
+    for m in RERANKERS:
         out.append(f"| Qwen3-Reranker-{m} | " + " | ".join(usd(rerank_month(m, k)) for k in rer) + " |")
     out.append("")
-    out.append("| Build time | " + " | ".join(f"Qwen3-Embedding-{m}" for m in MODELS) + " |")
+    out.append("| Build time | " + " | ".join(NAMES[m] for m in MODELS) + " |")
     out.append("|---|" + "---|" * len(MODELS))
     for months in sorted(BUILDS, reverse=True):
         cells = []
         for m in MODELS:
-            p = plan(m, "deepinfra", m, "deepinfra", months)
+            p = plan(m, "deepinfra", m if m in RERANKERS else "0.6B", "deepinfra", months)
             cells.append(f"{usd(p['a_month'])} a month, {usd(p['in_all'])} in all")
         out.append(f"| {months} months | " + " | ".join(cells) + " |")
     out.append("")
@@ -118,7 +121,7 @@ def tables() -> str:
 
 
 def data() -> dict:
-    return {"models": MODELS, "speed": SPEED, "accuracy": ACCURACY, "offers": OFFERS, "api_embed": API_EMBED,
+    return {"models": MODELS, "rerankers": RERANKERS, "names": NAMES, "speed": SPEED, "accuracy": ACCURACY, "offers": OFFERS, "api_embed": API_EMBED,
             "api_rerank": API_RERANK, "builds": BUILDS, "embed_tokens": EMBED_TOKENS,
             "rerank_tokens_a_month": RERANK_TOKENS_A_MONTH, "peak": PEAK, "hours_a_month": HOURS_A_MONTH,
             "speech_gpu": SPEECH_GPU, "default": DEFAULT,
