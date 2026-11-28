@@ -77,45 +77,29 @@ machines (16 cores each) have room to spare. A public search engine would be a d
 
 ### GPUs: 4 machines
 
-One GEX44 embeds roughly 2.5 to 7 million pages a day. The crawl below brings in 9 to 13 million
-pages a day, so four GPUs keep up, and reranking 5 million searches a month (about two a second)
-fits in what is left. Heavy media work at scale (transcribing many hours of video, reading text
-in images) needs more GPUs and is not included.
+At about 2,000 tokens to embed per page (some 11 passages), the crawl below brings in 18 to 26
+billion tokens a day. With the bundled BGE-M3, embedding costs about $0.78 per billion tokens on
+a small GPU (RunPod's published benchmark), and four GPUs of this class keep up, with reranking 5
+million searches a month (about two a second) in what is left. Qwen3-Embedding-0.6B is somewhat
+heavier: one GPU of this class embeds about 2.2 million pages a day with it (estimate), so four
+keep up with the slower end of the crawl and a fifth covers the faster end. Heavy media work at
+scale (transcribing many hours of video, reading text in images) needs more GPUs and is not
+included.
 
 ### Which embedding model these GPUs can run
 
 The four GPUs assume a model of about 0.6 billion parameters: BGE-M3 (bundled) or
-Qwen3-Embedding-0.6B. A larger model does more work for every passage of every page. At about
-2,000 tokens to embed per page (some 11 passages), 10 billion pages are about 20 trillion tokens.
+Qwen3-Embedding-0.6B. A larger model does more work for every passage of every page:
 
 | Model | Work per page | GPU time for 10B pages | Whole stack, built over two years |
 |---|---|---|---|
-| BGE-M3 or Qwen3-Embedding-0.6B | 1× | about $21,000 | this example, about $4,500 a month |
-| Qwen3-Embedding-4B | about 7× | about $160,000 to $240,000 | about $10,500 to $14,000 a month |
-| Qwen3-Embedding-8B | about 14.5× | about $305,000 to $460,000 | about $17,000 to $23,500 a month |
+| BGE-M3 or Qwen3-Embedding-0.6B | 1× | about $16,000 to $21,000 | this example, about $4,500 a month |
+| Qwen3-Embedding-4B | about 7× | about $161,000 to $242,000 | about $10,900 to $15,700 a month |
+| Qwen3-Embedding-8B | about 14.5× | about $305,000 to $459,000 | about $16,900 to $23,500 a month |
 
-How the 8B row was worked out (prices of November 2026, before VAT, $1.09 per euro):
-
-- Speed: about 36,600 tokens a second on one H100 (vLLM, BF16, 500-token inputs, as published
-  by Baseten). Other GPUs are scaled from it by their BF16 compute, an estimate within perhaps
-  30%; an independent paper measured 29,300 on an H100, which would add a quarter to the costs.
-- Cheapest GPU time: RunPod's community cloud with RTX 6000 Ada (48 GB, $0.74 an hour, about
-  13,500 tokens a second each) or RTX 4090 ($0.34, about 6,100): about $305,000 for the whole
-  index. Hetzner's GEX430 (four RTX PRO 6000 Blackwell Max-Q, €3,599 a month, Helsinki) comes to
-  about $460,000, H100s on RunPod's secure cloud to about $665,000.
-- Two years means about 24 RTX 6000 Ada (or 5 GEX430) running throughout, beside the rest of
-  the stack. One year doubles the GPUs and needs about 26 crawler machines: about $30,500 to
-  $44,000 a month. The total GPU time hardly changes with speed; only how many run at once.
-- Serving the model in 8-bit (FP8) is about 1.5 times faster, so about a third cheaper.
-- Not included: Hetzner setup fees (a month's price per GPU server), moving the page text to
-  RunPod and the vectors back, and, after the build, re-embedding pages that change (re-embedding
-  1% of the index a month is about six RTX 6000 Ada, some $3,000 a month).
-
-So at 10 billion pages, choose a 0.6B-class model. Qwen3-Embedding-8B suits an install the size
-of one company's knowledge plus a web slice of up to about ten million pages: one GPU server
-(Hetzner GEX45 or GEX63) fills that in weeks and then keeps up. Its vectors can be cut to 1024
-numbers (`EMBED_TRUNCATE`), so the index stays the size planned here. Measured speed and accuracy
-of these models: [models.md](models.md).
+Qwen3-Embedding-8B found the right passage most often in our small test ([models.md](models.md)).
+What it costs at this size, provider by provider, is worked out in
+[Using Qwen3-Embedding-8B instead](#using-qwen3-embedding-8b-instead).
 
 ### The bots: 10 machines
 
@@ -162,6 +146,108 @@ The release runs on one machine or a crawler fleet today. These are the changes 
 
 Electricity, cooling and the machines' network traffic are part of Hetzner's monthly price for
 these servers; check their current terms.
+
+## Using Qwen3-Embedding-8B instead
+
+Qwen3-Embedding-8B was the most accurate model in our small test ([models.md](models.md)), and it
+is about 14.5 times the work of a 0.6B model per page. At 10 billion pages, that turns embedding
+from a small line into the largest cost of the whole install. This section works it out with the
+GPU prices of November 2026 (Hetzner's GPU list and RunPod's pricing page, before VAT, $1.09 per
+euro).
+
+### The workload
+
+- About 2,000 tokens to embed per page: some 11 passages of about 180 tokens (our measured
+  passages average 258 tokens; titles and short passages bring the average down).
+- 10 billion pages × 2,000 tokens = **20 trillion tokens**, embedded once. Costs move in step
+  with this: pages of 1,000 tokens halve them, pages of 3,000 add half.
+- Vectors cut to 1024 numbers (`EMBED_TRUNCATE`) keep the index the size planned above; cutting
+  them does not make embedding cheaper.
+
+### How fast each GPU embeds
+
+The one published measurement: **36,625 tokens a second on one H100** (vLLM, BF16, 500-token
+inputs; Baseten, updated November 2026). An independent paper measured 29,262 on an H100 at
+512-token inputs. Every other GPU below is scaled from the H100 by its BF16 compute: an estimate,
+within perhaps 30%. Serving the model in 8-bit (FP8) is about 1.5 times faster (Baseten measured
+1.6 times with its own engine), with little loss in accuracy.
+
+| Provider | Offer | GPU | Price | Tokens a second (per machine) | GPU time for 10B pages | With FP8 |
+|---|---|---|---|---|---|---|
+| RunPod | RTX 6000 Ada, community cloud | RTX 6000 Ada, 48 GB | $0.74 an hour | 13,480 (est.) | $305k | $203k |
+| RunPod | RTX 4090, community cloud | RTX 4090, 24 GB | $0.34 an hour | 6,110 (est.) | $309k | $206k |
+| RunPod | L40S, community cloud | L40S, 48 GB | $0.79 an hour | 13,406 (est.) | $327k | $218k |
+| RunPod | B200, community cloud | B200, 180 GB | $5.98 an hour | 83,323 (est.) | $399k | $266k |
+| RunPod | H100 SXM, community cloud | H100 SXM, 80 GB | $2.69 an hour | 36,625 | $408k | $272k |
+| Hetzner | GEX430 | 4 × RTX PRO 6000 Blackwell Max-Q, 4 × 96 GB | €3,599 a month | 65,029 (est.) | $459k | $306k |
+| Hetzner | GEX45 | RTX PRO 4000 Blackwell SFF, 24 GB | €214 a month | 3,555 (est.) | $499k | $333k |
+| Hetzner | GEX63 | RTX PRO 6000 Blackwell Max-Q, 96 GB | €999 a month | 16,257 (est.) | $510k | $340k |
+| RunPod | H100 SXM, secure cloud | H100 SXM, 80 GB | $4.39 an hour | 36,625 | $666k | $444k |
+
+"GPU time" is what the whole index costs to embed on that offer, however many machines share
+the work. Hetzner's GEX45, GEX63 and GEX430 are sold in Helsinki only, and each Hetzner GPU server
+has a one-time setup fee of about a month's price.
+
+### Time and money a month
+
+The total GPU time hardly changes with speed: building faster means more GPUs at once, and more
+crawler machines to bring the pages in (each reads 10 to 15 pages a second). "Rest of the stack"
+is the storage, index, spare and backup machines of this example plus the crawlers.
+
+On RunPod's community cloud, RTX 6000 Ada (the lowest cost):
+
+| Build time | Pages a second | Crawler machines | GPUs | GPUs a month | Rest of the stack a month | Total a month | Whole build |
+|---|---|---|---|---|---|---|---|
+| 30 months | 127 | 11 | 19 | $10,264 | $3,779 | **$14,043** | $421k |
+| 24 months | 159 | 13 | 24 | $12,965 | $3,904 | **$16,869** | $405k |
+| 12 months | 317 | 26 | 48 | $25,930 | $4,716 | **$30,646** | $368k |
+| 6 months | 635 | 51 | 95 | $51,319 | $6,278 | **$57,597** | $346k |
+
+All on Hetzner, with GEX430 servers (four GPUs each; setup fees included in the whole build):
+
+| Build time | Pages a second | Crawler machines | GEX430 | GPUs a month | Rest of the stack a month | Total a month | Whole build |
+|---|---|---|---|---|---|---|---|
+| 30 months | 127 | 11 | 4 | $15,692 | $3,779 | **$19,471** | $600k |
+| 24 months | 159 | 13 | 5 | $19,615 | $3,904 | **$23,519** | $584k |
+| 12 months | 317 | 26 | 10 | $39,229 | $4,716 | **$43,945** | $567k |
+| 6 months | 635 | 51 | 20 | $78,458 | $6,278 | **$84,736** | $587k |
+
+On RunPod's secure cloud, H100 SXM (its own data centres):
+
+| Build time | Pages a second | Crawler machines | GPUs | GPUs a month | Rest of the stack a month | Total a month | Whole build |
+|---|---|---|---|---|---|---|---|
+| 30 months | 127 | 11 | 7 | $22,433 | $3,779 | **$26,212** | $786k |
+| 24 months | 159 | 13 | 9 | $28,842 | $3,904 | **$32,747** | $786k |
+| 12 months | 317 | 26 | 18 | $57,685 | $4,716 | **$62,401** | $749k |
+| 6 months | 635 | 51 | 35 | $112,164 | $6,278 | **$118,442** | $711k |
+
+### Cheaper ways to use it
+
+| Choice | GPU time for 10B pages | Total a month over two years |
+|---|---|---|
+| Qwen3-Embedding-8B | $305k to $459k | $16,869 to $23,519 |
+| Qwen3-Embedding-8B in FP8 | $203k to $306k | $12,547 to $19,596 |
+| Qwen3-Embedding-4B | $161k to $242k | $10,927 to $15,673 |
+| BGE-M3 or Qwen3-Embedding-0.6B (this example) | about $16k to $21k | about $4,500 |
+
+(Ranges: RunPod RTX 6000 Ada community cloud to Hetzner GEX430.)
+
+The other way to use the 8B model is at a smaller size: a company's own knowledge plus a web
+slice of up to about ten million pages. That is about 20 billion tokens, which one Hetzner GEX63
+(€999 a month) embeds in about two weeks and one GEX45 (€214 a month) in about two months; after
+that, one GPU keeps up.
+
+### Not in these figures
+
+- After the build, pages that change must be embedded again: re-embedding 1% of the index a month
+  is about six RTX 6000 Ada, some $3,000 a month.
+- With GPUs at RunPod and the index at Hetzner, page text goes out and vectors come back: about
+  80 TB of text (a quarter of that compressed) and, at 1024 numbers in 16-bit, about 225 TB of
+  vectors over the build. Hetzner does not charge for this traffic; check RunPod's terms.
+- RunPod's community cloud runs on hosts RunPod does not own. Nothing guarantees two dozen
+  identical GPUs for two years; for a job that long, ask RunPod about reserved capacity, or plan
+  for the secure cloud's prices.
+- People, VAT, and Hetzner setup fees beyond the GEX430 rows.
 
 ## Getting there
 

@@ -59,13 +59,22 @@ nav a:hover{color:var(--ink)}
 pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0}
 .code-h{font-size:14px;color:var(--mute);margin:18px 0 8px}
 .machines{margin-top:26px;display:grid;gap:10px}
-.mrow{display:grid;grid-template-columns:minmax(8em,13em) minmax(0,1fr) max-content;gap:14px;align-items:center}
+.mrow{display:grid;grid-template-columns:minmax(8em,13em) minmax(0,1fr) 10.5em;gap:14px;align-items:center}
 .mrow .bar{height:26px;border-radius:6px;background:var(--green)}
 .mrow .lab{font-size:15px}
-.mrow .num{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute);font-size:14px}
+.mrow .num{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute);font-size:14px;text-align:right}
 .total{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
 .total b{font-family:"Space Grotesk",sans-serif;font-size:clamp(32px,4vw,44px)}
 .note{font-size:14px;color:var(--mute);margin-top:14px;max-width:70ch}
+.models{margin-top:22px;display:grid;gap:14px}
+.mdl{display:grid;grid-template-columns:minmax(10em,17em) minmax(0,1fr) 13em;gap:14px;align-items:center}
+.mdl .lab b{display:block;font-weight:600;font-size:15px}
+.mdl .lab span{font-size:13px;color:var(--mute)}
+.rng{position:relative;height:26px;border-radius:6px;background:var(--mist)}
+.rng i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--green)}
+.rng i.one{background:var(--deep)}
+.mdl .num{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;text-align:right}
+h3.sub{margin-top:44px}
 .closing{background:var(--ink);color:var(--bg)}
 .closing p{color:color-mix(in srgb,var(--bg) 75%,var(--ink));margin-top:14px;max-width:56ch}
 .closing .btn{border-color:color-mix(in srgb,var(--bg) 40%,var(--ink))}
@@ -73,7 +82,8 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
 footer{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:14px;color:var(--mute)}
 @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.split{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.fig{height:780px}}
-@media(max-width:600px){.facts div{border-right:0;border-bottom:1px solid var(--line)}.facts div:last-child{border-bottom:0}.mrow{grid-template-columns:minmax(0,1fr) max-content}.mrow .bar{grid-column:1 / -1;grid-row:2}nav a.opt{display:none}}
+@media(max-width:600px){.mdl{grid-template-columns:minmax(0,1fr);gap:6px}.mdl .num{text-align:left}}
+@media(max-width:600px){.facts div{border-right:0;border-bottom:1px solid var(--line)}.facts div:last-child{border-bottom:0}.mrow{grid-template-columns:minmax(0,1fr) max-content}.mrow .num{text-align:right}.mrow .bar{grid-column:1 / -1;grid-row:2}nav a.opt{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -180,8 +190,13 @@ docker compose --profile crawler up -d --scale crawler=3</pre>
   <h2>10 billion pages on about $4,500 a month of machines.</h2>
   <p class="note" style="font-size:16px">A worked example for one company: 35 rented servers, filled over two to three years, for a few thousand staff making up to five million searches a month.</p>
   <div class="machines" id="machines"></div>
-  <div class="total"><b>≈ $4,520</b><span>a month, at July 2026 list prices, before VAT</span></div>
+  <div class="total"><b>≈ $4,500</b><span>a month, at July 2026 list prices, before VAT</span></div>
   <p class="note">An estimate: nobody has run Neura Search at this size, and it depends on storage and index changes that are not in this release yet. It pays for machines, not for the people who run them. Every machine and every trade-off is in <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md">the full example</a>.</p>
+
+  <h3 class="sub">At this size, the embedding model sets the bill.</h3>
+  <p class="note" style="font-size:16px">It reads every passage of every page: about 20 trillion tokens for 10 billion pages. A bigger model finds the right passage more often and costs more to run. Whole stack, built over two years:</p>
+  <div class="models" id="models"></div>
+  <p class="note">Ranges run from the cheapest GPU cloud (RunPod community, RTX 6000 Ada) to an all-Hetzner build (GEX430, four RTX PRO 6000 Blackwell), at November 2026 list prices. GPU time alone for 10 billion pages: about $16,000 with a 0.6B-class model, $305,000 to $459,000 with Qwen3-Embedding-8B. Building in one year instead of two roughly doubles the monthly figure. The 8B model also fits a company-sized install on one GPU server. Accuracy is from our own 30-question test; speeds beyond one published H100 measurement are estimates. <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md#using-qwen3-embedding-8b-instead">Provider by provider</a>.</p>
 </div></section>
 
 <section class="band closing"><div class="wrap">
@@ -203,6 +218,9 @@ docker compose --profile crawler up -d --scale crawler=3</pre>
 {
 const MACHINES=[["Storage and text",7,1428],["Vector index and serving",10,1223],["Bots and page reading",10,573],["Embedding, reranking, speech",4,736],["Spares, monitoring, backup",4,186]];
 const most=Math.max(...MACHINES.map(m=>m[2]));
+const MODELS=[["BGE-M3 or Qwen3-Embedding-0.6B","22 and 20 of 30 right first",4500,4500],["Qwen3-Embedding-4B","not tested",10900,15700],["Qwen3-Embedding-8B in 8-bit","about a third cheaper",12500,19600],["Qwen3-Embedding-8B","24 of 30 right first, the best we tested",16900,23500]];
+const top=24000,usd=v=>'$'+v.toLocaleString('en-US');
+document.getElementById('models').innerHTML=MODELS.map(([m,acc,lo,hi])=>`<div class="mdl"><div class="lab"><b>${m}</b><span>${acc}</span></div><div class="rng"><i class="${lo===hi?'one':''}" style="left:${(lo===hi?0:lo/top*100).toFixed(1)}%;width:${(lo===hi?hi/top*100:(hi-lo)/top*100).toFixed(1)}%"></i></div><span class="num">${lo===hi?'about '+usd(lo):usd(lo)+' to '+usd(hi)} a month</span></div>`).join('');
 document.getElementById('machines').innerHTML=MACHINES.map(([l,n,e])=>`<div class="mrow"><span class="lab">${l}</span><div class="bar" style="width:${(e/most*100).toFixed(1)}%"></div><span class="num">${n} machines, €${e.toLocaleString('en-US')}</span></div>`).join('');
 
 const s=document.getElementById('pic'),box=document.getElementById('fig');

@@ -100,6 +100,25 @@ and what is not included (the people who run the machines, above all). It is an 
 has run Neura Search at that size, and it depends on changes listed there that are not in this
 release yet.
 
+The embedding model decides most of the bill at that size, because it reads every passage of
+every page (about 20 trillion tokens for 10 billion pages):
+
+| Embedding model | Right passage first, our test | GPU time for 10B pages | Whole stack, built over two years |
+|---|---|---|---|
+| BGE-M3 (bundled) or Qwen3-Embedding-0.6B | 22 / 20 of 30 | about $16,000 to $21,000 | about $4,500 a month |
+| Qwen3-Embedding-4B | not tested | about $161,000 to $242,000 | about $10,900 to $15,700 a month |
+| Qwen3-Embedding-8B | 24 of 30 | about $305,000 to $459,000 | about $16,900 to $23,500 a month |
+| Qwen3-Embedding-8B in 8-bit (FP8) | | about $203,000 to $306,000 | about $12,500 to $19,600 a month |
+
+GPU prices are November 2026 list prices, from RunPod's community cloud (RTX 6000 Ada, the
+lowest) to Hetzner's GEX430 (four RTX PRO 6000 Blackwell). Building in one year instead of two
+roughly doubles the monthly figure without changing the total much. The 8B model is the most
+accurate we tested and fits a company-sized install on one GPU server; at 10 billion pages a
+0.6B-class model keeps the bill at about $4,500. The provider-by-provider workings, build times
+from six months to two and a half years, and what is not included:
+[docs/example-10b-pages.md](docs/example-10b-pages.md#using-qwen3-embedding-8b-instead). How the
+models were tested: [docs/models.md](docs/models.md#which-embedding-model-for-which-size).
+
 ## Status
 
 This is a working codebase released as-is, not a hosted product. What has been checked:
