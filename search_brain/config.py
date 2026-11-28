@@ -75,8 +75,8 @@ class Settings(BaseSettings):
     llm_fast_model: str = ""       # optional smaller model for query understanding; blank → llm_model
 
     # --- LLM: hosted providers (optional, used when no local server is set) ---
-    sb_gen_provider: str = "anthropic"      # anthropic | atlascloud | deepinfra | local
-    sb_gen_model: str = "claude-haiku-4-5"
+    sb_gen_provider: str = ""               # deepinfra | atlascloud | anthropic; blank → whichever key is set
+    sb_gen_model: str = ""                  # blank → DeepSeek V4 Pro (Claude Haiku on Anthropic)
     anthropic_api_key: str = ""
     atlascloud_api_key: str = ""
     deepinfra_api_key: str = ""
@@ -328,6 +328,12 @@ class Settings(BaseSettings):
     @property
     def is_development(self) -> bool:
         return (self.environment or "").strip().lower() == "development"
+
+    def gen_model_for(self, provider: str) -> str:
+        """The chat model when SB_GEN_MODEL is blank: DeepSeek V4 Pro, or Claude Haiku on Anthropic."""
+        if self.sb_gen_model:
+            return self.sb_gen_model
+        return "claude-haiku-4-5" if (provider or "").lower() == "anthropic" else "deepseek-ai/DeepSeek-V4-Pro"
 
     @property
     def active_embedding_model(self) -> str:

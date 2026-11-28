@@ -70,7 +70,7 @@ Reason walks that graph to an answer with its sources (the reasoning part sped u
 | Page reading | Firecrawl, built from a pinned upstream commit plus two small patches of ours ([third_party/firecrawl](third_party/firecrawl/README.md)) |
 | Crawler | NeuraSearchBot: goes where you send it, names itself, obeys robots.txt, keeps each site's pace however many bots run, and takes no for an answer ([docs/crawler.md](docs/crawler.md)) |
 | Front door | Caddy, with automatic TLS |
-| **Models** | **Yours.** By default BGE-M3 for embeddings and bge-reranker-v2-m3 for reranking, both on the same machine. Any embedding model (required), reranker, chat and speech-to-text model over the OpenAI- and Cohere-style APIs instead. [Where to change each one](docs/models.md#the-defaults-and-where-to-change-them) |
+| **Models** | **Yours.** By default BGE-M3 for embeddings and bge-reranker-v2-m3 for reranking, both on the same machine, and DeepSeek V4 Pro on DeepInfra for chat and reasoning once you add a key. Any embedding model (required), reranker, chat and speech-to-text model over the OpenAI- and Cohere-style APIs instead. [Where to change each one](docs/models.md#the-defaults-and-where-to-change-them) |
 
 ## Install
 

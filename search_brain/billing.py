@@ -62,10 +62,11 @@ def _default_model(role: str) -> str:
         if role == "fast" and settings.llm_fast_model:
             return settings.llm_fast_model
         return settings.llm_model
-    if _default_provider() == "anthropic":
-        return settings.sb_gen_model
+    prov = _default_provider()
+    if prov == "anthropic":
+        return settings.gen_model_for(prov)
     return {"extraction": "deepseek-ai/DeepSeek-V4-Flash",
-            "fast": "Qwen/Qwen3-235B-A22B-Instruct-2507"}.get(role, settings.sb_gen_model)
+            "fast": "Qwen/Qwen3-235B-A22B-Instruct-2507"}.get(role, settings.gen_model_for(prov))
 
 
 def llm_configured() -> bool:

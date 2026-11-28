@@ -60,11 +60,18 @@ else
     RERANK_URL="http://rerank:80"; PROFILES="local-models"
   fi
 
-  say "Optional: your AI model server (for chat, reasoning and analysis). Leave empty to set it later."
-  echo "  Any OpenAI-compatible endpoint: vLLM, Ollama, LM Studio... e.g. http://vllm:8000/v1"
-  read -r -p "Model server URL: " LLM_BASE_URL
-  LLM_MODEL=""
-  if [ -n "$LLM_BASE_URL" ]; then read -r -p "Model name: " LLM_MODEL; fi
+  say "Optional: the AI model for chat, reasoning and analysis. Press Enter to set it later."
+  echo "  1) DeepSeek V4 Pro on DeepInfra (needs a DeepInfra API key)"
+  echo "  2) Your own OpenAI-compatible server: vLLM, Ollama, LM Studio... e.g. http://vllm:8000/v1"
+  read -r -p "Choose 1 or 2: " LLM_CHOICE
+  LLM_BASE_URL=""; LLM_MODEL=""; LLM_API_KEY=""; DEEPINFRA_API_KEY=""
+  if [ "$LLM_CHOICE" = "1" ]; then
+    read -r -s -p "DeepInfra API key: " DEEPINFRA_API_KEY; echo
+  elif [ "$LLM_CHOICE" = "2" ]; then
+    read -r -p "Model server URL: " LLM_BASE_URL
+    read -r -p "Model name: " LLM_MODEL
+    read -r -s -p "API key (empty if none): " LLM_API_KEY; echo
+  fi
 
   say "Optional: your speech-to-text server (makes uploaded recordings searchable). Leave empty to skip."
   echo "  Any OpenAI-compatible /audio/transcriptions endpoint, e.g. https://api.openai.com/v1"
@@ -77,7 +84,7 @@ else
 
   # Every typed value goes into .env as-is, so none may expand or break out of its line there.
   for name in PUBLIC_URL EMBED_URL EMBED_API_KEY EMBEDDING_MODEL RERANK_URL RERANK_MODEL RERANK_API_KEY \
-              LLM_BASE_URL LLM_MODEL STT_URL STT_MODEL STT_API_KEY; do
+              LLM_BASE_URL LLM_MODEL LLM_API_KEY DEEPINFRA_API_KEY STT_URL STT_MODEL STT_API_KEY; do
     case "${!name}" in *'$'*|*'"'*|*"'"*|*'`'*|*'\'*|*' '*) fail "$name cannot contain \$, quotes, backslashes, backticks or spaces." ;; esac
   done
 
@@ -112,8 +119,10 @@ RERANK_FORMAT=${RERANK_FORMAT}
 RERANK_MODEL=${RERANK_MODEL}
 RERANK_API_KEY=${RERANK_API_KEY}
 LLM_BASE_URL=${LLM_BASE_URL}
-LLM_API_KEY=
+LLM_API_KEY=${LLM_API_KEY}
 LLM_MODEL=${LLM_MODEL}
+# DeepSeek V4 Pro on DeepInfra for chat, reasoning and analysis (used when LLM_BASE_URL is empty).
+DEEPINFRA_API_KEY=${DEEPINFRA_API_KEY}
 STT_URL=${STT_URL}
 STT_API_KEY=${STT_API_KEY}
 STT_MODEL=${STT_MODEL}

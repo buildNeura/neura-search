@@ -98,11 +98,13 @@ def _attempts(plan) -> list[tuple]:
             return list(plan.failover)
         return [(plan.provider, plan.base_url, plan.api_key, plan.model)]  # byom: single
     # env default (no plan) — internal/test
-    prov = (settings.sb_gen_provider or "anthropic").lower()
+    prov = (settings.sb_gen_provider or "").lower() or next(
+        (p for p, k in (("deepinfra", settings.deepinfra_api_key), ("atlascloud", settings.atlascloud_api_key),
+                        ("anthropic", settings.anthropic_api_key)) if k), "deepinfra")
     if prov == "anthropic":
-        return [("anthropic", "", settings.anthropic_api_key, settings.sb_gen_model)]
+        return [("anthropic", "", settings.anthropic_api_key, settings.gen_model_for(prov))]
     key = settings.atlascloud_api_key if prov == "atlascloud" else settings.deepinfra_api_key
-    return [(prov, _ENV_PROVIDER_BASE.get(prov, ""), key, settings.sb_gen_model)]
+    return [(prov, _ENV_PROVIDER_BASE.get(prov, ""), key, settings.gen_model_for(prov))]
 
 
 async def generate_json(system: str, user: str, max_tokens: int = 1024, plan=None,

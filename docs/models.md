@@ -7,7 +7,7 @@ the APIs almost every provider and local model server speaks. Only the first is 
 |---|---|---|---|
 | Embedding model | yes | Turns pages, questions and queries into vectors, so search finds by meaning | Search cannot work |
 | Reranker | no | Re-reads the top 20 results next to the query and puts the best first | Results come in a good order, just not the best |
-| Chat model | no | Writes answers for chat, reasoning, analysis and skills | Those features are switched off; search and browsing work |
+| Chat model | no | Writes answers for chat, reasoning, analysis and skills (default: DeepSeek V4 Pro on DeepInfra) | Those features are switched off; search and browsing work |
 | Speech to text | no | Turns recordings into searchable text: uploaded meetings, calls and videos, and audio files on sites the crawler reads | Audio and video are skipped |
 
 `install.sh` asks for the embedding model and, optionally, the other two. Everything below can
@@ -21,7 +21,7 @@ A new install (installer option 1) runs two open models on the same machine, and
 |---|---|---|---|
 | Embedding model | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3), 1024 numbers per vector | the `embed` service, [text-embeddings-inference](https://github.com/huggingface/text-embeddings-inference) (TEI) on the CPU | `.env`, and the `embed` service for the bundled server |
 | Reranker | [BAAI/bge-reranker-v2-m3](https://huggingface.co/BAAI/bge-reranker-v2-m3), re-reads the top 20 | the `rerank` service, TEI on the CPU | `.env`, the `rerank` service, and the Admin console |
-| Chat model | none | | `.env` |
+| Chat model | DeepSeek V4 Pro on DeepInfra, once `DEEPINFRA_API_KEY` is set | DeepInfra | `.env` |
 | Speech to text | none | | `.env` |
 
 Both bundled models are multilingual, need no account and no GPU, and are what the
@@ -335,7 +335,17 @@ or down, search keeps its own order (it never blocks a search for more than two 
 
 ## Chat model (optional)
 
-Any OpenAI-compatible chat server:
+The default is **DeepSeek V4 Pro on DeepInfra**: set the key and nothing else.
+
+```
+DEEPINFRA_API_KEY=...       # chat, reasoning, analysis, skills: deepseek-ai/DeepSeek-V4-Pro
+SB_GEN_MODEL=               # optional: another DeepInfra model for those jobs
+```
+
+Bulk extraction from pages stays on the cheaper `deepseek-ai/DeepSeek-V4-Flash`. The screenshots
+in [screenshots.md](screenshots.md) were taken with this setup.
+
+Or any OpenAI-compatible chat server, which takes precedence when set:
 
 ```
 LLM_BASE_URL=http://vllm:8000/v1        # vLLM, Ollama, LM Studio, OpenAI, Groq, Together...
@@ -345,7 +355,7 @@ LLM_FAST_MODEL=                         # optional smaller model for query under
 ```
 
 Anthropic is supported natively (`ANTHROPIC_API_KEY`, `SB_GEN_PROVIDER=anthropic`, used when
-`LLM_BASE_URL` is empty). On a machine with an NVIDIA GPU, `docker compose --profile gpu-llm up -d`
+`LLM_BASE_URL` is empty; its default model is `claude-haiku-4-5`). On a machine with an NVIDIA GPU, `docker compose --profile gpu-llm up -d`
 starts vLLM with `LLM_MODEL`. A model on CPU works but answers slowly.
 
 Admins can choose a different model per job and set monthly limits per company through the

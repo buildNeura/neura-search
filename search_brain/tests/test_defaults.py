@@ -48,3 +48,22 @@ def test_the_reranker_card_names_the_reranker_in_use(monkeypatch):
     monkeypatch.setattr(reranker.settings, "rerank_url", "")
     monkeypatch.setattr(reranker.settings, "voyage_api_key", "k")
     assert asyncio.run(billing.get_reranker(admin))["model"] == "rerank-2.5"
+
+
+def test_the_default_chat_model_is_deepseek_v4_pro(monkeypatch):
+    """With only a DeepInfra key, chat used to ask DeepInfra for claude-haiku-4-5, a model it does not serve."""
+    import billing
+    from clients import llm_provider
+    s = billing.settings
+    for name, value in (("llm_base_url", ""), ("sb_gen_provider", ""), ("sb_gen_model", ""),
+                        ("deepinfra_api_key", "k"), ("atlascloud_api_key", ""), ("anthropic_api_key", "")):
+        monkeypatch.setattr(s, name, value)
+    assert billing._default_model("generation") == "deepseek-ai/DeepSeek-V4-Pro"
+    assert billing._default_model("extraction") == "deepseek-ai/DeepSeek-V4-Flash"
+    prov, base, key, model = llm_provider._attempts(None)[0]
+    assert (prov, model) == ("deepinfra", "deepseek-ai/DeepSeek-V4-Pro") and "deepinfra" in base
+    monkeypatch.setattr(s, "deepinfra_api_key", ""); monkeypatch.setattr(s, "anthropic_api_key", "a")
+    assert billing._default_model("generation") == "claude-haiku-4-5"
+    assert llm_provider._attempts(None)[0][3] == "claude-haiku-4-5"
+    monkeypatch.setattr(s, "sb_gen_model", "deepseek-ai/DeepSeek-V4-Flash")
+    assert llm_provider._attempts(None)[0][3] == "deepseek-ai/DeepSeek-V4-Flash"
