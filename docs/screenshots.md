@@ -18,7 +18,7 @@ Every picture below is Neura Search running on one laptop (an Apple M2 with 16 G
 
 **The whole workflow, recorded.** The question typed, its 14 results highlighted as their own
 graph, then Reason walking that graph to an answer with its sources (the reasoning part sped up
-2.5×). [Full quality (MP4)](../site/shots/workflow.mp4).
+2.5×). [Full quality (MP4)](../site/shots/reason.mp4).
 
 ![A recording: search, highlight the results as a graph, then Reason to a cited answer.](images/workflow.webp)
 

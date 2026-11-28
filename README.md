@@ -43,7 +43,7 @@ Every feature, with notes on how it was set up: [docs/screenshots.md](docs/scree
 
 **Search, then reason.** The question finds 14 results; highlighted, they form their own graph;
 Reason walks that graph to an answer with its sources (the reasoning part sped up 2.5×;
-[full quality](site/shots/workflow.mp4)).
+[full quality](site/shots/reason.mp4)).
 
 ![A recording: search, highlight the results as a graph, then Reason to a cited answer.](docs/images/workflow.webp)
 
