@@ -4,6 +4,8 @@ This guide is for people who connect to a Neura Search install: wiring an AI age
 MCP, calling the REST API from their own code, putting the search box on a website, adding
 knowledge from a script, or scripting the operator's controls.
 
+To see what people and agents work with first, there is [a tour in screenshots](screenshots.md).
+
 Every example uses `https://your.domain`. Replace it with your install's address, the value of
 `PUBLIC_URL` in `.env`.
 

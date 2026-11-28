@@ -91,6 +91,8 @@ if they gave one.
 
 ## For operators: starting the bots
 
+![The Crawler page: bot numbers, where the bots start, and a seed waiting.](images/crawler.webp)
+
 The bots crawl only where you send them. Give them a **seed**: some links, or any text with links
 in it (a list, a document, an email), and say how far to go. Three ways to do it, all for the
 operator of the install only:

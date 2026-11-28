@@ -354,6 +354,8 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
   </div>
   <div class="tabs" role="tablist" aria-label="Two views of how it works">
     <button type="button" role="tab" id="t-graph" aria-controls="tab-graph" aria-selected="true">The graph view</button>
+    <button type="button" role="tab" id="t-reason" aria-controls="tab-reason" aria-selected="false" tabindex="-1">Reasoning</button>
+    <button type="button" role="tab" id="t-bench" aria-controls="tab-bench" aria-selected="false" tabindex="-1">Workbench</button>
     <button type="button" role="tab" id="t-flow" aria-controls="tab-flow" aria-selected="false" tabindex="-1">How an answer is made</button>
   </div>
   <div class="show fade" id="tab-graph" role="tabpanel" aria-labelledby="t-graph">
@@ -367,6 +369,30 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
       <a href="shots/graph-search-2400.webp" title="Open the full-size screenshot"><img class="shot" src="shots/graph-search-1440.webp" srcset="shots/graph-search-1440.webp 1440w, shots/graph-search-2400.webp 2400w" sizes="(min-width: 1240px) 1130px, 100vw" width="1440" height="900" loading="lazy" decoding="async" alt="Neura Search's graph view. The question 'Why do battery cells lose capacity?' has 13 results, highlighted on the graph as their own connected set, with buttons to analyse, compare, focus, collect or open them in a workbench. The results panel lists the lab's Q3 report first (0.87), then Wikipedia's Capacity loss (0.73), each with its source."></a>
     </div>
     <p class="cap"><b>The graph view, on a test install.</b> 102 passages from Wikipedia on batteries, and 11 documents of Example Labs, a made-up company. The question's 13 results are highlighted as their own graph, ready to analyse, compare or collect.</p>
+  </div>
+  <div class="show fade" id="tab-reason" role="tabpanel" aria-labelledby="t-reason" hidden>
+    <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
+    <div class="win">
+      <div class="wbar" aria-hidden="true">
+        <span class="lights"><i></i><i></i><i></i></span>
+        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.example.com</span>
+        <span class="who"><svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.2"/><path d="M1.8 10.6c.6-2 2.2-3 4.2-3s3.6 1 4.2 3"/></svg>Signed in · Example Labs</span>
+      </div>
+      <a href="shots/reason-2400.webp" title="Open the full-size screenshot"><img class="shot" src="shots/reason-1440.webp" srcset="shots/reason-1440.webp 1440w, shots/reason-2400.webp 2400w" sizes="(min-width: 1240px) 1130px, 100vw" width="1440" height="900" loading="lazy" decoding="async" alt="Reason on the test install: the steps it took through the graph, each a piece of knowledge it checked, and the reasoned answer that refers to them."></a>
+    </div>
+    <p class="cap"><b>Reasoning, on the same test install.</b> It checks the question against the graph step by step, shows each piece it used, then writes an answer that refers to them. The chat model here is a very small one running on the laptop (Qwen3 1.7B), so the answer has rough edges; connect a bigger model for real use.</p>
+  </div>
+  <div class="show fade" id="tab-bench" role="tabpanel" aria-labelledby="t-bench" hidden>
+    <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
+    <div class="win">
+      <div class="wbar" aria-hidden="true">
+        <span class="lights"><i></i><i></i><i></i></span>
+        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.example.com</span>
+        <span class="who"><svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.2"/><path d="M1.8 10.6c.6-2 2.2-3 4.2-3s3.6 1 4.2 3"/></svg>Signed in · Example Labs</span>
+      </div>
+      <a href="shots/workbench-2400.webp" title="Open the full-size screenshot"><img class="shot" src="shots/workbench-1440.webp" srcset="shots/workbench-1440.webp 1440w, shots/workbench-2400.webp 2400w" sizes="(min-width: 1240px) 1130px, 100vw" width="1440" height="900" loading="lazy" decoding="async" alt="The analysis workbench on the 13 results: an embedding map placing each piece by meaning, with the list of analyses and views on the left."></a>
+    </div>
+    <p class="cap"><b>The analysis workbench.</b> The 13 results on an embedding map, one of more than thirty views from distributions and topics to regression, each with an AI interpretation and exports to PNG and CSV.</p>
   </div>
   <div class="show fade" id="tab-flow" role="tabpanel" aria-labelledby="t-flow" hidden>
     <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>

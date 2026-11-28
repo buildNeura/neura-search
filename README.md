@@ -35,6 +35,27 @@ and the index is yours.
 - **Skills.** Turns the procedural knowledge in the graph into versioned, cited step-by-step
   procedures.
 
+## Screenshots
+
+Taken on a test install on one laptop: ten Wikipedia articles on batteries, documents from a
+made-up company, BGE-M3 for embeddings and a very small (1.7B) chat model, all through Ollama.
+Every feature, with notes on how it was set up: [docs/screenshots.md](docs/screenshots.md).
+
+**A question, and its 13 results as their own graph**, with the company's lab report first and
+Wikipedia next, each with its source.
+
+![The graph view: 13 results highlighted as a connected graph beside the results panel.](docs/images/search-graph.webp)
+
+| Reason: the steps it took, then the answer | Chat with numbered sources |
+|---|---|
+| ![Reason](docs/images/reason.webp) | ![Chat](docs/images/chat.webp) |
+| **Compare: agreements and conflicts** | **Workbench: the embedding map** |
+| ![Compare](docs/images/compare.webp) | ![Workbench embedding map](docs/images/workbench-map.webp) |
+| **Insights written across a selection** | **Your own CSV: regression** |
+| ![Insights](docs/images/workbench-insights.webp) | ![Regression](docs/images/data-regression.webp) |
+| **Skills written from company documents** | **The crawler: where the bots start** |
+| ![Skills](docs/images/skills.webp) | ![Crawler](docs/images/crawler.webp) |
+
 ## What runs
 
 | Part | Runs as |
