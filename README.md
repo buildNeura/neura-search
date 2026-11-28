@@ -38,13 +38,14 @@ and the index is yours.
 ## Screenshots
 
 Taken on a test install on one laptop: ten Wikipedia articles on batteries, documents from a
-made-up company, BGE-M3 for embeddings and a very small (1.7B) chat model, all through Ollama.
+made-up company, BGE-M3 for embeddings (through Ollama) and DeepSeek V4 Pro for chat and reasoning.
 Every feature, with notes on how it was set up: [docs/screenshots.md](docs/screenshots.md).
 
-**A question, and its 13 results as their own graph**, with the company's lab report first and
-Wikipedia next, each with its source.
+**Search, then reason.** The question finds 14 results; highlighted, they form their own graph;
+Reason walks that graph to an answer with its sources (the reasoning part sped up 2.5×;
+[full quality](site/shots/workflow.mp4)).
 
-![The graph view: 13 results highlighted as a connected graph beside the results panel.](docs/images/search-graph.webp)
+![A recording: search, highlight the results as a graph, then Reason to a cited answer.](docs/images/workflow.webp)
 
 | Reason: the steps it took, then the answer | Chat with numbered sources |
 |---|---|

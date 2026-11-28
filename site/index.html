@@ -366,9 +366,9 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
         <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.example.com</span>
         <span class="who"><svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.2"/><path d="M1.8 10.6c.6-2 2.2-3 4.2-3s3.6 1 4.2 3"/></svg>Signed in · Example Labs</span>
       </div>
-      <a href="shots/graph-search-2400.webp" title="Open the full-size screenshot"><img class="shot" src="shots/graph-search-1440.webp" srcset="shots/graph-search-1440.webp 1440w, shots/graph-search-2400.webp 2400w" sizes="(min-width: 1240px) 1130px, 100vw" width="1440" height="900" loading="lazy" decoding="async" alt="Neura Search's graph view. The question 'Why do battery cells lose capacity?' has 13 results, highlighted on the graph as their own connected set, with buttons to analyse, compare, focus, collect or open them in a workbench. The results panel lists the lab's Q3 report first (0.87), then Wikipedia's Capacity loss (0.73), each with its source."></a>
+      <video class="shot" id="flowvid" muted loop playsinline preload="metadata" poster="shots/workflow-poster.webp" width="1280" height="800" aria-label="A recording of Neura Search on a test install: the question 'Why do battery cells lose capacity?' is typed, 14 results appear and are highlighted as their own graph, then Reason walks the graph step by step and writes an answer with its sources."><source src="shots/workflow.mp4" type="video/mp4"></video>
     </div>
-    <p class="cap"><b>The graph view, on a test install.</b> 102 passages from Wikipedia on batteries, and 11 documents of Example Labs, a made-up company. The question's 13 results are highlighted as their own graph, ready to analyse, compare or collect.</p>
+    <p class="cap"><b>Search, then reason, recorded on a test install.</b> The question finds 14 results; highlighted, they form their own graph; Reason walks that graph and writes an answer with its sources (sped up 2.5×). The install held 102 Wikipedia passages on batteries and documents of Example Labs, a made-up company; the chat model was DeepSeek V4 Pro.</p>
   </div>
   <div class="show fade" id="tab-reason" role="tabpanel" aria-labelledby="t-reason" hidden>
     <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
@@ -380,7 +380,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
       </div>
       <a href="shots/reason-2400.webp" title="Open the full-size screenshot"><img class="shot" src="shots/reason-1440.webp" srcset="shots/reason-1440.webp 1440w, shots/reason-2400.webp 2400w" sizes="(min-width: 1240px) 1130px, 100vw" width="1440" height="900" loading="lazy" decoding="async" alt="Reason on the test install: the steps it took through the graph, each a piece of knowledge it checked, and the reasoned answer that refers to them."></a>
     </div>
-    <p class="cap"><b>Reasoning, on the same test install.</b> It checks the question against the graph step by step, shows each piece it used, then writes an answer that refers to them. The chat model here is a very small one running on the laptop (Qwen3 1.7B), so the answer has rough edges; connect a bigger model for real use.</p>
+    <p class="cap"><b>Reasoning, on the same test install.</b> It checks the question against the graph step by step, shows each piece it used, then writes an answer that refers to them. The chat model here is DeepSeek V4 Pro; any model you connect does the same job.</p>
   </div>
   <div class="show fade" id="tab-bench" role="tabpanel" aria-labelledby="t-bench" hidden>
     <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
@@ -390,9 +390,9 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
         <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.example.com</span>
         <span class="who"><svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.2"/><path d="M1.8 10.6c.6-2 2.2-3 4.2-3s3.6 1 4.2 3"/></svg>Signed in · Example Labs</span>
       </div>
-      <a href="shots/workbench-2400.webp" title="Open the full-size screenshot"><img class="shot" src="shots/workbench-1440.webp" srcset="shots/workbench-1440.webp 1440w, shots/workbench-2400.webp 2400w" sizes="(min-width: 1240px) 1130px, 100vw" width="1440" height="900" loading="lazy" decoding="async" alt="The analysis workbench on the 13 results: an embedding map placing each piece by meaning, with the list of analyses and views on the left."></a>
+      <a href="shots/workbench-2400.webp" title="Open the full-size screenshot"><img class="shot" src="shots/workbench-1440.webp" srcset="shots/workbench-1440.webp 1440w, shots/workbench-2400.webp 2400w" sizes="(min-width: 1240px) 1130px, 100vw" width="1440" height="900" loading="lazy" decoding="async" alt="The analysis workbench on the 14 results: an embedding map placing each piece by meaning, with the list of analyses and views on the left."></a>
     </div>
-    <p class="cap"><b>The analysis workbench.</b> The 13 results on an embedding map, one of more than thirty views from distributions and topics to regression, each with an AI interpretation and exports to PNG and CSV.</p>
+    <p class="cap"><b>The analysis workbench.</b> The 14 results on an embedding map, one of more than thirty views from distributions and topics to regression, each with an AI interpretation and exports to PNG and CSV.</p>
   </div>
   <div class="show fade" id="tab-flow" role="tabpanel" aria-labelledby="t-flow" hidden>
     <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
@@ -636,6 +636,11 @@ function pick(tab){tabs.forEach(t=>{const on=t===tab;t.setAttribute('aria-select
 tabs.forEach((t,i)=>{t.addEventListener('click',()=>pick(t));
   t.addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
     const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];pick(n);n.focus();e.preventDefault()})});
+
+const vid=document.getElementById('flowvid');
+if(vid){ if(matchMedia('(prefers-reduced-motion: reduce)').matches){ vid.controls=true; }
+  else if('IntersectionObserver' in window){ new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting) vid.play().catch(()=>{}); else vid.pause(); }),{threshold:.3}).observe(vid); }
+  else { vid.autoplay=true; } }
 
 const fades=document.querySelectorAll('.fade');
 if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px'});fades.forEach(f=>io.observe(f))}else fades.forEach(f=>f.classList.add('in'));

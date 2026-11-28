@@ -11,10 +11,16 @@ Every picture below is Neura Search running on one laptop (an Apple M2 with 16 G
 
 **The models**
 - Embeddings: BAAI/bge-m3 through Ollama.
-- Chat: Qwen3 1.7B through Ollama. That is a very small model, so its answers below contain
-  mistakes; for example one cites a "2026 meta-analysis" that is not in the library. Connect a
-  bigger model for real use ([models.md](models.md)).
+- Chat and reasoning: DeepSeek V4 Pro on DeepInfra, connected as an OpenAI-compatible server
+  (`LLM_BASE_URL`, `LLM_MODEL`; see [models.md](models.md)). Any chat model you connect does the
+  same jobs.
 - Score cutoffs were set for bge-m3, as [models.md](models.md#score-cutoffs-check-them-for-your-embedding-model) describes.
+
+**The whole workflow, recorded.** The question typed, its 14 results highlighted as their own
+graph, then Reason walking that graph to an answer with its sources (the reasoning part sped up
+2.5×). [Full quality (MP4)](../site/shots/workflow.mp4).
+
+![A recording: search, highlight the results as a graph, then Reason to a cited answer.](images/workflow.webp)
 
 **What is not shown**
 - Growing the graph from the live web and deep research need the web-discovery and page-reading
@@ -26,12 +32,12 @@ Every picture below is Neura Search running on one laptop (an Apple M2 with 16 G
 
 ![The home screen: the knowledge graph and a search box under "Ask a living brain."](images/home.webp)
 
-**A question and its results as a graph.** "Why do battery cells lose capacity?" finds 13
+**A question and its results as a graph.** "Why do battery cells lose capacity?" finds 14
 results: the lab's own report first (0.87), then Wikipedia's "Capacity loss" (0.73), then a
 finding the team confirmed. "Highlight these results on the graph" lays them out as their own
 connected set, ready to analyse, compare, focus, collect or open in the workbench.
 
-![The 13 results highlighted as a graph, with the results panel and the selection actions.](images/search-graph.webp)
+![The 14 results highlighted as a graph, with the results panel and the selection actions.](images/search-graph.webp)
 
 **One piece of knowledge.** Who may see it (company), its theme, its influence, when it was
 checked, the entities in it, and the related findings, each with its strength.
@@ -67,7 +73,7 @@ suggested follow-ups.
 
 Open any selection in the workbench: more than thirty views, from distributions to regression, and every chart exports to PNG and its table to CSV.
 
-![The workbench overview: 13 pieces analysed, 43 links, 2 clusters, and the pipeline of analyses.](images/workbench-overview.webp)
+![The workbench overview: 14 pieces analysed, 43 links, 3 clusters, and the pipeline of analyses.](images/workbench-overview.webp)
 
 ![Embedding map: each piece placed by meaning, coloured by cluster.](images/workbench-map.webp)
 
@@ -83,7 +89,7 @@ conflicts and gaps.
 
 ![Interpret: an AI note on the overview, with a box for follow-up questions.](images/workbench-interpret.webp)
 
-![Insights: a report of themes and agreements across the 13 pieces.](images/workbench-insights.webp)
+![Insights: a report of themes and agreements across the 14 pieces.](images/workbench-insights.webp)
 
 **Your own data.** The same workbench on a CSV you paste or upload; here, Example Labs' made-up
 field data of battery capacity by month and climate.
