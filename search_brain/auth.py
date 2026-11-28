@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from fastapi import Cookie, Header, HTTPException
+from fastapi import Cookie, Header, HTTPException, Request
 
 import accounts
 from identity import load_viewer
@@ -91,10 +91,17 @@ async def require_editor(
 
 
 async def require_admin(
+    request: Request,
     authorization: Optional[str] = Header(default=None),
     sb_session: Optional[str] = Cookie(default=None),
 ) -> Principal:
+    """The operator of this install. A change (anything but GET, HEAD or OPTIONS) must also come
+    from this site, not from a page elsewhere riding on the operator's cookie."""
     p = await require_login(authorization, sb_session)
     if not p.is_platform_admin:
         raise HTTPException(status_code=403, detail="Admin only.")
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        from netutil import same_origin
+        if not same_origin(request):
+            raise HTTPException(status_code=403, detail="This request did not come from this site.")
     return p

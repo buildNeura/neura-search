@@ -164,6 +164,15 @@ def test_people_writes_refuse_foreign_origins(env):                           # 
     assert r.status_code == 403
 
 
+def test_operator_settings_refuse_foreign_origins(env):                      # admin writes
+    _login(env)                                                            # the operator
+    assert env.post("/brain/admin/growth", json={"enabled": False},
+                    headers={"Origin": EVIL}).status_code == 403
+    assert env.get("/brain/admin/growth", headers={"Origin": EVIL}).status_code == 200   # reads stay
+    assert env.post("/brain/admin/growth", json={"enabled": False},
+                    headers={"Origin": SITE}).status_code == 200
+
+
 # ---------------------------------------------------------------- OAuth + MCP
 
 def _pkce():

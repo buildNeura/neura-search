@@ -59,7 +59,7 @@ class IngestRequest(BaseModel):
     origin: str = "company"           # system|scholarly|user_public|user_accredited|company
     # scope is the preferred sharing control; `visibility` kept for backward-compat with the old page.
     scope: str | None = None          # public | personal | company | role | account
-    visibility: str = "public"        # legacy: public (shared web brain) | company (tenant-private)
+    visibility: str = "company"       # legacy: company (tenant-private, the default) | public (shared web brain)
     allowed_roles: list[str] = []     # role-scoped tokens when scope='role' (e.g. title:cto, dept:accounting)
     allowed_users: list[str] = []     # specific user_ids when scope='account'
     deep: bool = False                # opt-in LLM Q&A-mining (paid); default = fast RAW (no LLM)
@@ -199,10 +199,11 @@ async def _solo_tenant(principal: Principal) -> str | None:
 async def _resolve_scope(principal: Principal, scope: str | None, visibility: str,
                          allowed_roles: list[str], allowed_users: list[str]) -> tuple:
     """Map a sharing scope → (visibility, tenant_id, allowed_roles, allowed_users).
-    Falls back to the legacy `visibility` field when no scope is given. role/account require a
+    Falls back to the legacy `visibility` field when no scope is given, and to company-only when
+    neither is: a company's knowledge is never public unless someone chose so. role/account require a
     company tenant + write access (gated by the caller). The uploader is always added to
     allowed_users on account scope so they keep access to their own upload."""
-    v = (scope or visibility or "public").lower()
+    v = (scope or visibility or "company").lower()
     tid = principal.viewer.tenant_id
     roles = [r for r in (allowed_roles or []) if r]
     users = [u for u in (allowed_users or []) if u]
@@ -256,7 +257,7 @@ async def ingest_file(
     source_url: str | None = Form(default=None),
     origin: str = Form(default="company"),
     scope: str | None = Form(default=None),          # public | personal | company | role | account
-    visibility: str = Form(default="public"),        # legacy fallback when scope is unset
+    visibility: str = Form(default="company"),       # legacy fallback when scope is unset
     allowed_roles: str | None = Form(default=None),  # comma-separated tokens for scope='role'
     allowed_users: str | None = Form(default=None),  # comma-separated user_ids for scope='account'
     deep: bool = Form(default=False),                 # opt-in LLM Q&A-mining (paid); default = fast RAW
@@ -465,9 +466,9 @@ _HTML = """<!doctype html>
         <option value="scholarly">scholarly</option><option value="system">system</option></select></div>
       <div><label for="vis">Who can see this</label>
         <select id="vis">
-          <option value="public">Public — the shared web brain</option>
+          <option value="company" selected>Company — everyone in my company</option>
           <option value="personal">Personal — only me</option>
-          <option value="company">Company — everyone in my company</option>
+          <option value="public">Public — the shared web brain</option>
         </select></div>
     </div>
     <div class="actions">

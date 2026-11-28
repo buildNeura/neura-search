@@ -206,7 +206,7 @@ docker compose --profile crawler up -d --scale crawler=3</pre>
     <div><b>1 year</b><span>about $10,200 a month</span><span>$122,000 in all</span></div>
     <div><b>6 months</b><span>about $14,800 a month</span><span>$89,000 in all</span></div>
   </div>
-  <p class="note">The embedding can also run on B200 or B300 GPUs rented by the hour, for about the same money at this model size; the B300 is no faster than the B200 for this work and costs more.</p>
+  <p class="note">The embedding can also run on B200 or B300 GPUs rented by the hour, for about the same money at this model size; the B300 is no faster than the B200 for this work and costs more. Six months on B200s: about $90,000 in all with BGE-M3, about $471,000 with Qwen3-Embedding-8B.</p>
 
   <h3 class="sub">At this size, the embedding model sets the bill.</h3>
   <p class="note" style="font-size:16px">It reads every passage of every page: about 20 trillion tokens for 10 billion pages. A bigger model finds the right passage more often and costs more to run. Whole stack, built over two years:</p>

@@ -298,5 +298,5 @@ async def import_tickets(file: UploadFile = File(...),
            "dropped_over_cap": dropped, "scope": "company",
            "note": "tickets are workspace-only; publish a node explicitly to serve it on your site"}
     if capped:
-        out["note"] = "daily free-plan ingest cap reached — the rest of the file was not imported"
+        out["note"] = "the daily upload limit was reached — the rest of the file was not imported"
     return out

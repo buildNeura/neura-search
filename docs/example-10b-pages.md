@@ -164,6 +164,36 @@ within the error of the estimates: the GEX45s keep everything with one provider 
 the B200 hours need no extra machines when you speed up. The B300 costs more for the same work.
 Big GPUs matter for big models: see [Using Qwen3-Embedding-8B instead](#using-qwen3-embedding-8b-instead).
 
+### Six months, on B200 or B300
+
+The whole index in six months means about 635 pages a second: 51 crawler machines, with the
+storage, index, monitoring and backup machines above, about $11,000 a month for everything but
+the GPUs. Totals include Hetzner's one-time setup fees (about $5,700).
+
+With BGE-M3 (this example's model), embedding takes about 15.6 hours of one big GPU a day, plus
+one GEX45 kept on for searches:
+
+| GPU on RunPod | Per month | Six months in all |
+|---|---|---|
+| B200, community cloud | about $14,100 | about $90,000 |
+| B300, community cloud | about $14,600 | about $93,000 |
+| B200, secure cloud | about $15,500 | about $99,000 |
+| B300, secure cloud | about $16,200 | about $103,000 |
+
+With Qwen3-Embedding-8B, the GPUs become most of the bill: about 66,700 GPU-hours, so about 15
+B200s or B300s running for the whole six months:
+
+| GPU on RunPod | Per month | Six months in all | In FP8 |
+|---|---|---|---|
+| B200, community cloud | about $77,500 | about $471,000 | about $338,000 |
+| B300, community cloud | about $88,200 | about $535,000 | about $380,000 |
+| B200, secure cloud | about $111,000 | about $671,000 | about $472,000 |
+| B300, secure cloud | about $128,000 | about $771,000 | about $538,000 |
+
+In both cases the B300 costs 14 to 16% more for the same work. Fifteen B200s for half a year are
+not guaranteed on the community cloud; ask RunPod about reserved capacity. At this pace the bots
+need 640 or more different sites in flight at once.
+
 The same rate also limits freshness. Revisiting all 10 billion pages takes as long as reading
 them the first time, so at this size the index is built once and refreshed selectively: feeds,
 sitemaps that say what changed, pages that changed before, and pages people actually read. It is

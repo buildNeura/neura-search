@@ -113,7 +113,8 @@ How long it takes depends on how many crawler machines (and, past a point, GPUs)
 A faster build costs less in all, because storage and the index are rented in full from the
 first month. The embedding can also run on B200 or B300 GPUs rented by the hour: at this model
 size that costs about the same as the plan's own GPUs, and the B300 does this work no faster
-than the B200, for more.
+than the B200, for more. Six months on B200s comes to about $90,000 in all with BGE-M3, and about
+$471,000 with Qwen3-Embedding-8B (B300: about $93,000 and $535,000).
 
 The embedding model decides most of the bill at that size, because it reads every passage of
 every page (about 20 trillion tokens for 10 billion pages):

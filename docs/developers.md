@@ -957,8 +957,9 @@ The ingest endpoints below do not accept API keys.
 These need a signed-in member who is not view-only (section 2.5). The page
 `https://your.domain/brain/ingest/view` does the same in a browser.
 
-**Always say who may see it.** Send `scope`. If you leave it out, the older `visibility` field
-decides, and its default is `public`.
+**Say who may see it.** Send `scope`. If you leave it out, the older `visibility` field
+decides, and if that is left out too, the content is for your company only. Nothing becomes
+public unless you send `public`.
 
 | `scope` | Who sees it |
 |---|---|

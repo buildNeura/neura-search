@@ -42,8 +42,8 @@ SERVER_INSTRUCTIONS = (
     "again later — an ordinary web search is not reproducible, this is; (b) checked against what "
     "this workspace already knows, since its private material and public knowledge are ranked "
     "together in one pool no external engine can see; (c) VERIFIED rather than asserted — "
-    "conflicts surfaces sources that contradict a claim, and every result carries a relevance "
-    "score so you can tell a strong hit from a weak one. It answers new topics as readily as "
+    "conflicts surfaces sources that contradict a claim, and every answer carries a `confidence` "
+    "so you can tell a strong answer from a weak one. It answers new topics as readily as "
     "familiar ones, so you do not need to run a separate web search first. Use something else "
     "when you need what this cannot give: a real-time feed, a page behind a login, or a specific "
     "site you must read as-is right now.\n\n"
@@ -60,11 +60,11 @@ SERVER_INSTRUCTIONS = (
     "via media_ids and confirmed matches via matched_node_ids so the case stays traversable); "
     "choose visibility 'public' or 'private'.\n\n"
 
-    "HONESTY CONTRACT — the part that matters most. Results carry relevance scores, and a thin "
-    "or absent answer is reported as such rather than dressed up. `matched: false` means the "
-    "brain is not claiming an answer; an answer of null means nothing citable was found. "
+    "HONESTY CONTRACT — the part that matters most. A thin or absent answer is reported as such "
+    "rather than dressed up: a low `confidence` means a weak match, and no results or an answer "
+    "of null means nothing citable was found. "
     "Relay that plainly and use another source if you have one — never "
-    "convert a miss into an assertion, and never present a low-scoring result as confirmation. "
+    "convert a miss into an assertion, and never present a low-confidence result as confirmation. "
     "When a match or search is thin, verify with conflicts/get_source_raw before concluding.\n\n"
 
     "CONFIDENCE AND CURRENCY ARE DIFFERENT AXES — check BOTH before you commit to an answer. "
@@ -129,10 +129,10 @@ TOOLS: list[dict] = [
                      "Web-grade search over the knowledge graph — the SAME serving pipeline as the "
                      "workspace (coverage-first ranking, precision + freshness gates, URL dedup, "
                      "max 3 results per domain). Returns EVERY result above the relevance "
-                     "threshold by default (workspace parity, bounded by your plan ceiling) — or "
-                     "exactly top_k if you set it (pick 10/20/30/50/75/100). Each result carries a "
-                     "query-matched snippet, extractive highlight, clean answer text, source link, "
-                     "paragraph citation tag, and relevance score — you pick the answer from the "
+                     "threshold by default (up to the install's limit of 50 a call) — or "
+                     "exactly top_k if you set it (10, 20, 30 or 50). Each result carries a "
+                     "query-matched snippet, extractive highlight, clean answer text, source link "
+                     "and paragraph citation tag — you pick the answer from the "
                      "set. A topic it has not covered before is filled in during the call, so a "
                      "new question still returns grounded, cited results — that path is slower. "
                      "Set grow=false to skip it and answer only from what is already held. Use "
@@ -141,9 +141,9 @@ TOOLS: list[dict] = [
      "inputSchema": {"type": "object", "required": ["query"], "properties": {
          "query": {"type": "string"},
          "top_k": {"type": "integer", "minimum": 1, "maximum": 100,
-                   "description": ("optional result cap — pick 10/20/30/50/75/100. OMIT to get "
-                                   "EVERY result above the relevance threshold (workspace "
-                                   "default), bounded by your plan's ceiling. Smaller = faster.")},
+                   "description": ("optional result cap — 10, 20, 30 or 50. OMIT to get "
+                                   "EVERY result above the relevance threshold, up to the "
+                                   "install's limit of 50 a call. Smaller = faster.")},
          "min_results": {"type": "integer", "minimum": 1, "maximum": 100, "default": 10,
                          "description": ("result floor: keep working until at least this many "
                                          "results are available, and serve as soon as they are. "
@@ -248,7 +248,7 @@ TOOLS: list[dict] = [
          "text": {"type": "string", "maxLength": 400,
                   "description": ("the user's request, passed to your model so perception biases "
                                   "toward attributes that distinguish this from similar things")},
-         "top_k": {"type": "integer", "minimum": 1, "maximum": 100, "default": 10},
+         "top_k": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
          "per_attribute_k": {"type": "integer", "minimum": 5, "maximum": 100, "default": 25},
          "grow": {"type": "boolean", "default": True,
                   "description": ("false = deterministic, answers only from what is already "
@@ -413,7 +413,7 @@ TOOLS: list[dict] = [
          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 30},
          "before": {"type": "string", "description": "ISO timestamp cursor — posts strictly older than this"}}}},
     {"name": "usage", "title": "Plan usage",
-     "description": "Your tier, this month's request/write usage, limits and reset time.",
+     "description": "This month's request and write usage, the limits and when they reset.",
      "annotations": {"readOnlyHint": True},
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "list_skills", "title": "List compiled skills",
@@ -462,7 +462,7 @@ TOOLS: list[dict] = [
      "inputSchema": {"type": "object", "required": ["filename", "content_base64"], "properties": {
          "filename": {"type": "string"},
          "mime": {"type": "string"},
-         "content_base64": {"type": "string", "description": "base64 file body (tier-capped size)"},
+         "content_base64": {"type": "string", "description": "base64 file body (size capped by the install's limits)"},
          "visibility": {"type": "string", "enum": ["private", "public"], "default": "private"}}}},
     {"name": "contribute_node", "title": "Contribute a conclusion",
      "description": ("Store a CONFIRMED conclusion as a knowledge node — the flywheel. Free-form "
@@ -520,17 +520,15 @@ def _refusal_text(ex: HTTPException) -> str:
     d = ex.detail
     if isinstance(d, dict):
         kind = str(d.get("error") or "")
-        tier = d.get("tier") or "current"
         if kind in ("quota_exhausted", "internal_quota_exhausted", "write_quota_exhausted"):
             what = {"quota_exhausted": "requests",
                     "internal_quota_exhausted": "internal-corpus searches",
                     "write_quota_exhausted": "writes"}[kind]
-            return (f"Monthly {what} exhausted on the '{tier}' plan "
-                    f"({d.get('used')}/{d.get('limit')} used). The allowance resets "
-                    f"{d.get('resets_at')}. Retrying will not help before then — tell the user "
-                    f"an admin of their install can raise the limit.")
+            return (f"Monthly {what} limit reached ({d.get('used')}/{d.get('limit')} used). "
+                    f"It resets {d.get('resets_at')}. Retrying will not help before then — tell "
+                    f"the user an admin of their install can raise the limit.")
         if kind == "rate_limited":
-            return (f"Rate limited: this plan allows {d.get('limit_rps')} requests/second "
+            return (f"Rate limited: this install allows {d.get('limit_rps')} requests/second "
                     f"(burst {d.get('burst')}). This is temporary — wait about a second and "
                     f"retry the same call.")
         if kind == "feature_not_in_plan":

@@ -126,9 +126,8 @@ def require_feature(feats: dict, key: str, label: str) -> None:
         raise HTTPException(
             status_code=403,
             detail={"error": "feature_not_in_plan", "feature": key,
-                    "message": f"{label} is not included in the '{feats.get('tier') or 'current'}' "
-                               f"plan. Basic search is available on every plan; upgrade to a "
-                               f"developer plan for {label}."})
+                    "message": f"{label} is switched off for this connection. An admin of this "
+                               f"install can turn it on in the Developer API limits."})
 
 
 async def check_and_record(client_id: str, tenant_id: str, *, is_write: bool = False,
