@@ -2,9 +2,9 @@
 
 This is the hardware plan we drew up for growing Neura Search from a single machine to a
 10-billion-page index, on rented Hetzner dedicated servers. It is a **design with estimates**,
-built from measurements on our own index (tens of thousands of pages) and from Hetzner's July
-2026 list prices. It has **not** been run at these sizes. Check current prices in Hetzner's
-configurator before you plan a budget.
+built from measurements on our own index (tens of thousands of pages), drawn up in July 2026 and
+priced here at Hetzner's list prices of 27 November 2026. It has **not** been run at these sizes.
+Check current prices in Hetzner's configurator before you plan a budget.
 
 ## The idea: multiply boxes, do not redraw the system
 
@@ -27,17 +27,22 @@ boxes, not a new architecture.
 
 ## The stages
 
-Server names are Hetzner's dedicated lines as listed in July 2026: **GEX44** (one NVIDIA RTX 4000
-SFF Ada 20 GB, 14 cores, 64 GB), **SX135** (12 cores, 128 GB, 8 × 22 TB disks), **AX102** (128 GB,
-3.84 TB NVMe), **AX42** (64 GB, NVMe), **BX11** (1 TB backup storage). Prices are monthly,
-excluding VAT.
+Server names are Hetzner's dedicated lines: **GEX45** (one NVIDIA RTX PRO 4000 Blackwell 24 GB,
+64 GB; €214), **SX135-2** (12 cores, 128 GB, 8 × 16 TB disks; €289), **AX102** (128 GB, 3.84 TB
+NVMe; €259), **AX42** (64 GB, NVMe; €99), **BX11** (1 TB backup storage; €3.20). Prices are
+monthly, before VAT, including each server's IPv4 address, as listed on 27 November 2026.
 
-| Stage | Pages | Servers | Hardware per month |
-|---|---|---|---|
-| 0 | ~10M fast (vector memory decides; ~25–50M with binary vectors) | 1 × GEX44 (embedding, reranking, media models) · 1 × SX135 (Postgres, Qdrant, object storage) · 1 × BX11 (off-box backup) | ~€390 |
-| 1 | ~100M | Stage 0 + 2–3 × AX42 for serving | ~€510–560 |
-| 2 | ~1B | 2 × SX135 · 4–6 × AX102 (vector and serving shards) · 2 × GEX44 · 3–4 × AX42 (fetching) · backup | ~€1,450–1,750 |
-| 3 | ~10B | 12 × SX135 · 12–20 × AX102 · 6–10 × GEX44 · 10–15 × AX42 · load balancing, monitoring, spares | ~€5,900–7,900 |
+| Stage | Pages | Servers | Hardware per month | In July 2026 |
+|---|---|---|---|---|
+| 0 | ~10M fast (vector memory decides; ~25–50M with binary vectors) | 1 × GEX45 (embedding, reranking, media models) · 1 × SX135 (Postgres, Qdrant, object storage) · 1 × BX11 (off-box backup) | ~€506 | ~€390 |
+| 1 | ~100M | Stage 0 + 2–3 × AX42 for serving | ~€704–803 | ~€510–560 |
+| 2 | ~1B | 2 × SX135 · 4–6 × AX102 (vector and serving shards) · 2 × GEX45 · 3–4 × AX42 (fetching) · backup | ~€2,342–2,959 | ~€1,450–1,750 |
+| 3 | ~10B | 16 × SX135 · 12–20 × AX102 · 6–10 × GEX45 · 10–15 × AX42 · load balancing, monitoring, spares | ~€10,400–13,800 | ~€5,900–7,900 |
+
+Hetzner's prices for these machines rose by 16 to 112% between July and November 2026, and the
+SX135 now comes with 16 TB disks (so stage 3 needs 16 of them, not 12). A design for one company
+that trims these choices further comes to about $7,500 a month at 10 billion pages:
+[example-10b-pages.md](example-10b-pages.md).
 
 **Not included:** heavy media processing at scale (speech to text, OCR, image captions), which
 could add a lot of GPU at stage 3; the people who run it (we expect stage 2 to need one
@@ -93,6 +98,6 @@ index size, so they carry over unchanged.
 
 ## Models
 
-The plan sized the GPUs for a BGE-M3-class embedding model and a matching reranker on each GEX44.
+The plan sized the GPUs for a BGE-M3-class embedding model and a matching reranker on each GEX45.
 You can run any models you like (see [models.md](models.md)); larger ones need more GPUs, and an
 embedding model with more dimensions needs proportionally more vector memory.
