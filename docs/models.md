@@ -11,7 +11,208 @@ the APIs almost every provider and local model server speaks. Only the first is 
 | Speech to text | no | Turns recordings into searchable text: uploaded meetings, calls and videos, and audio files on sites the crawler reads | Audio and video are skipped |
 
 `install.sh` asks for the embedding model and, optionally, the other two. Everything below can
-also be set in `.env`; run `docker compose up -d search` after a change.
+also be set in `.env`; run `docker compose up -d` after a change.
+
+## The defaults, and where to change them
+
+A new install (installer option 1) runs two open models on the same machine, and nothing else:
+
+| Slot | Default | Where it runs | Change it in |
+|---|---|---|---|
+| Embedding model | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3), 1024 numbers per vector | the `embed` service, [text-embeddings-inference](https://github.com/huggingface/text-embeddings-inference) (TEI) on the CPU | `.env`, and the `embed` service for the bundled server |
+| Reranker | [BAAI/bge-reranker-v2-m3](https://huggingface.co/BAAI/bge-reranker-v2-m3), re-reads the top 20 | the `rerank` service, TEI on the CPU | `.env`, the `rerank` service, and the Admin console |
+| Chat model | none | | `.env` |
+| Speech to text | none | | `.env` |
+
+Both bundled models are multilingual, need no account and no GPU, and are what the
+[10 billion page example](example-10b-pages.md) is priced on. Nothing changes unless you change it.
+
+There are four places to change a model:
+
+| Place | What it decides | When it applies |
+|---|---|---|
+| `install.sh` | first run only: option 1 is the defaults above; option 2 asks for your own embeddings API and, if you want one, a Cohere-style reranker. It writes `.env` | at install |
+| `.env` | every model setting: which server, which model, keys, vector size | `docker compose up -d` (recreates the services whose settings changed) |
+| `docker-compose.override.yml` | the bundled `embed` and `rerank` servers: which model they load, CPU or GPU image | `docker compose up -d` |
+| Admin console, Reranker card (`/brain/console/admin`), or `POST /brain/admin/reranker` | reranker on or off, and how many top results it re-reads (2 to 20) | at once, no restart |
+
+Put changes to the bundled servers in `docker-compose.override.yml` beside `docker-compose.yml`
+rather than editing the main file: Docker Compose reads both, and your changes survive a
+`git pull`.
+
+The reranker only reorders results, so it can be changed at any time. **The embedding model
+cannot be changed under an existing index**: see
+[Changing the embedding model](#changing-the-embedding-model) before you switch it.
+
+### Recipes
+
+**Keep the defaults, run them on an NVIDIA GPU.** Indexing gets much faster. The machine needs the
+NVIDIA driver and the NVIDIA Container Toolkit.
+
+```yaml
+# docker-compose.override.yml
+services:
+  embed:
+    image: ghcr.io/huggingface/text-embeddings-inference:89-1.10
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+  rerank:
+    image: ghcr.io/huggingface/text-embeddings-inference:89-1.10
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+```
+
+Pick the image for your GPU. These are the tags TEI's README lists for its 1.10 release:
+
+| GPU | Image tag |
+|---|---|
+| Ada Lovelace: RTX 4000 series, L4, L40S | `89-1.10` |
+| Ampere A100, A30 | `1.10` |
+| Ampere A10, A40 and other 8.6 cards | `86-1.10` |
+| Hopper: H100 | `hopper-1.10` (experimental) |
+| Blackwell B200, GB200 | `100-1.10` (experimental) |
+| Blackwell RTX 50 series, RTX PRO Blackwell (Hetzner GEX45, GEX63) | `120-1.10` (experimental) |
+| Turing: T4, RTX 2000 series | `turing-1.10` (experimental) |
+
+The same models on the same vector size: no new index is needed.
+
+**Keep the defaults on an ARM machine** (Apple silicon, Graviton, Ampere Altra). The bundled
+`cpu-1.7` image is x86-64 only; TEI's newer releases publish an ARM one:
+
+```yaml
+# docker-compose.override.yml
+services:
+  embed:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-1.10
+  rerank:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-1.10
+```
+
+**Another embedding model on the bundled server**, for example Qwen3-Embedding-0.6B:
+
+```yaml
+# docker-compose.override.yml
+services:
+  embed:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10
+    command: ["--model-id", "Qwen/Qwen3-Embedding-0.6B", "--max-client-batch-size", "32"]
+```
+```
+# .env
+EMBEDDING_MODEL=Qwen/Qwen3-Embedding-0.6B
+EMBEDDING_DIM=1024
+```
+
+This is a new model, so it needs a [fresh index](#changing-the-embedding-model). TEI adds
+Qwen3's end token itself, so no `EMBED_TEXT_SUFFIX`.
+
+**An embedding model on Ollama**, the setup measured below:
+
+```
+ollama pull qwen3-embedding:0.6b
+```
+```
+# .env
+EMBED_URL=http://your-ollama:11434/v1
+EMBEDDING_MODEL=qwen3-embedding:0.6b
+EMBEDDING_DIM=1024
+EMBED_TEXT_SUFFIX="<|endoftext|>"
+```
+
+**Qwen3-Embedding-8B on a GPU server, vectors cut to 1024 numbers.** The 8B model was the most
+accurate in our test below; cutting its vectors to 1024 numbers cost one question of thirty and
+makes the index a quarter of the size. On the GPU server:
+
+```
+docker run -d --gpus all -p 8080:80 -v "$PWD/tei-data:/data" \
+  ghcr.io/huggingface/text-embeddings-inference:89-1.10 --model-id Qwen/Qwen3-Embedding-8B
+```
+```
+# .env on the Search machine
+EMBED_URL=http://gpu-server:8080/v1
+EMBEDDING_MODEL=Qwen/Qwen3-Embedding-8B
+EMBEDDING_DIM=1024
+EMBED_TRUNCATE=true
+```
+
+Keep port 8080 reachable only from the Search machine (a private network or a firewall rule):
+TEI as started here asks for no key.
+
+**A hosted embeddings API**, for example OpenAI:
+
+```
+# .env
+EMBED_URL=https://api.openai.com/v1
+EMBED_API_KEY=sk-...
+EMBEDDING_MODEL=text-embedding-3-small
+EMBEDDING_DIM=1536
+```
+
+Your pages and questions then go to that provider. If the reranker moves off this machine too,
+remove `local-models` from `COMPOSE_PROFILES` in `.env` so the bundled servers stop; if only one
+moves, the other bundled server keeps running.
+
+**Another reranker on the bundled server**, for example the smaller BAAI/bge-reranker-base
+(Chinese and English):
+
+```yaml
+# docker-compose.override.yml
+services:
+  rerank:
+    command: ["--model-id", "BAAI/bge-reranker-base"]
+```
+
+**A hosted or Cohere-style reranker** (Cohere, Jina, Infinity and others that answer Cohere's
+rerank format):
+
+```
+# .env: Cohere
+RERANK_URL=https://api.cohere.com/v2
+RERANK_FORMAT=cohere
+RERANK_MODEL=rerank-v3.5
+RERANK_API_KEY=...
+```
+```
+# .env: Jina
+RERANK_URL=https://api.jina.ai/v1
+RERANK_FORMAT=cohere
+RERANK_MODEL=jina-reranker-v2-base-multilingual
+RERANK_API_KEY=jina_...
+```
+
+**Voyage's reranker** has its own client: leave `RERANK_URL` empty, set `VOYAGE_API_KEY`, and
+switch the reranker on in the Admin console. It uses `rerank-2.5`.
+
+**No reranker**: empty `RERANK_URL`, or switch it off in the Admin console:
+
+```
+curl -X POST https://search.example.com/brain/admin/reranker \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"enabled": false}'
+```
+
+The same call with `{"enabled": true, "top_n": 10}` turns it back on and has it re-read the top
+10 instead of 20. `GET /brain/admin/reranker` shows whether a reranker is connected and which
+model it is.
+
+### What Search sends to your servers
+
+For anyone putting their own server behind these settings:
+
+| Setting | Request | Answer expected |
+|---|---|---|
+| `EMBED_URL` | `POST {EMBED_URL}/embeddings` with `{"input": [texts], "model": EMBEDDING_MODEL, "encoding_format": "float"}`, `EMBED_BATCH` texts at a time (32) | `{"data": [{"index": 0, "embedding": [numbers]}, ...]}`, one per text |
+| `RERANK_URL`, `RERANK_FORMAT=tei` | `POST {RERANK_URL}/rerank` with `{"query": q, "texts": [texts], "truncate": true}` | `[{"index": 0, "score": 0.98}, ...]` |
+| `RERANK_URL`, `RERANK_FORMAT=cohere` | `POST {RERANK_URL}/rerank` with `{"model": RERANK_MODEL, "query": q, "documents": [texts], "top_n": n}` | `{"results": [{"index": 0, "relevance_score": 0.98}, ...]}` |
+
+`EMBED_API_KEY` and `RERANK_API_KEY`, when set, are sent as `Authorization: Bearer ...`. Every
+vector must have `EMBEDDING_DIM` numbers (or more, with `EMBED_TRUNCATE=true`). A reranker that
+takes longer than two seconds, or fails, is skipped for that search and the results keep their
+own order.
 
 ## Embedding model
 
@@ -93,9 +294,26 @@ instruction line ("Instruct: ... Query:") here, so try both.
 ### Changing the embedding model
 
 Vectors from two models cannot be compared, so Search records which model built the index and
-will not start under another one (or with another `EMBEDDING_DIM`). To change model, start a
-fresh index: stop the stack, remove the `qdrant_data` volume and the `embedding_index` row in
-`sb_settings`, then start again and re-add your content.
+will not start under another one (or with another `EMBEDDING_DIM`). It stops with a message that
+names both: "this index was built with BAAI/bge-m3 (1024 dimensions), but the service is
+configured for ...". The record is the model name exactly as `EMBEDDING_MODEL` spells it, so the
+same model moved to a server that names it differently (`BAAI/bge-m3` on TEI, `bge-m3` on Ollama)
+also counts as a change.
+
+To change model, start a fresh index, then re-add your content:
+
+```
+docker compose down
+docker volume rm neura-search_qdrant_data
+docker compose up -d postgres
+docker compose exec postgres psql -U search -d search \
+  -c "DELETE FROM sb_settings WHERE key = 'embedding_index';"
+# set the new model in .env (and docker-compose.override.yml), then:
+docker compose up -d
+```
+
+The first start records the new model. The reranker, the chat model and speech to text can be
+changed at any time without any of this.
 
 ## Reranker (optional)
 
@@ -103,7 +321,8 @@ fresh index: stop the stack, remove the `qdrant_data` volume and the `embedding_
 RERANK_URL=http://rerank:80            # bundled (text-embeddings-inference format)
 RERANK_FORMAT=tei
 ```
-or any Cohere-style rerank API (Cohere, Jina, Voyage, Infinity...):
+or any Cohere-style rerank API (Cohere, Jina, Infinity...; Voyage has its own client, see the
+recipes above):
 ```
 RERANK_URL=https://api.cohere.com/v2
 RERANK_FORMAT=cohere

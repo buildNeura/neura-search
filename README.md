@@ -48,7 +48,7 @@ and the index is yours.
 | Page reading | Firecrawl, built from a pinned upstream commit plus two small patches of ours ([third_party/firecrawl](third_party/firecrawl/README.md)) |
 | Crawler | NeuraSearchBot: goes where you send it, names itself, obeys robots.txt, keeps each site's pace however many bots run, and takes no for an answer ([docs/crawler.md](docs/crawler.md)) |
 | Front door | Caddy, with automatic TLS |
-| **Models** | **Yours.** Any embedding model (required), reranker and chat model over the OpenAI- and Cohere-style APIs, or the bundled open models. See [docs/models.md](docs/models.md) |
+| **Models** | **Yours.** By default BGE-M3 for embeddings and bge-reranker-v2-m3 for reranking, both on the same machine. Any embedding model (required), reranker, chat and speech-to-text model over the OpenAI- and Cohere-style APIs instead. [Where to change each one](docs/models.md#the-defaults-and-where-to-change-them) |
 
 ## Install
 
@@ -62,6 +62,9 @@ cd neura-search
 
 The script asks for the address people will use and for your models: connect your own, or run
 the bundled open ones on the same machine (BGE-M3 and a reranker; no account, ~4.5 GB download).
+You can change either later, move them to a GPU, or swap in another model:
+[docs/models.md](docs/models.md#the-defaults-and-where-to-change-them) has the settings and
+snippets for each.
 It generates every password and key, starts the stack, and creates the first admin (you type the
 password). For a local try-out, give `http://localhost:8080` as the address.
 

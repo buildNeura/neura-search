@@ -27,3 +27,24 @@ def test_agent_instructions_name_only_fields_agents_receive():
     named = {f for text in texts for f in re.findall(r"`([a-z_]+)(?::[^`]*)?`", text)}
     assert not (named & stripped), f"instructions name stripped fields: {named & stripped}"
     assert "relevance score" not in mcp.SERVER_INSTRUCTIONS
+
+
+def test_the_reranker_card_names_the_reranker_in_use(monkeypatch):
+    """The Admin console showed the hosted default (rerank-2.5) even with the bundled reranker."""
+    from routers import billing
+    from retrieval import reranker
+
+    async def no_saved(_key, default=None):
+        return default
+    monkeypatch.setattr(billing.billing_mod, "get_setting", no_saved)
+    admin = Principal(user_id="00000000-0000-0000-0000-000000000001", viewer=Viewer(tenant_id=None),
+                      is_platform_admin=True)
+    monkeypatch.setattr(reranker.settings, "rerank_url", "http://rerank:80")
+    monkeypatch.setattr(reranker.settings, "rerank_model", "")
+    shown = asyncio.run(billing.get_reranker(admin))
+    assert shown["model"] != "rerank-2.5" and "RERANK_URL" in shown["model"] and shown["available"]
+    monkeypatch.setattr(reranker.settings, "rerank_model", "rerank-v3.5")
+    assert asyncio.run(billing.get_reranker(admin))["model"] == "rerank-v3.5"
+    monkeypatch.setattr(reranker.settings, "rerank_url", "")
+    monkeypatch.setattr(reranker.settings, "voyage_api_key", "k")
+    assert asyncio.run(billing.get_reranker(admin))["model"] == "rerank-2.5"

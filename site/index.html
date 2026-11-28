@@ -3,296 +3,570 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="initial-scale=1, width=device-width, viewport-fit=cover">
-<title>Neura Search</title>
+<title>Neura Search: the open research library you run yourself</title>
 <meta name="description" content="An open research library you run yourself: the web your crawlers read, the research your people do, and your company's own knowledge, in one cited index.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2316151c'/%3E%3Cpath d='M7.25 16.75v-9.5l9.5 9.5v-9.5' fill='none' stroke='%23c9bcff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16.75' cy='7.25' r='1.9' fill='%23fffbf5'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>(function(){var d=document.documentElement;d.classList.add('js');try{var t=localStorage.getItem('ns-theme');if(t==='dark'||t==='light')d.dataset.theme=t}catch(e){}})();</script>
 <style>
-/* VOICE occasion: a project's front page, for technical people
-   IDEA a reference library's citation: every answer carries numbered sources you can open
-   PICTURE the mechanism working: web, staff research and company knowledge flow into one index, out comes a cited answer
-   COLOUR white, ink #0b0b10, signal green #00a862 as the band behind the picture, mist #eafaf2; night #07130d
-   TYPE Space Grotesk 600 display + Inter text
-   LAYOUT headline across the full width, picture beneath at full bleed, facts in one ruled row; phone: stacked, picture turns vertical */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e9f5ee);--mute:light-dark(#4a5250,#a6b8ae);--green:light-dark(#00a862,#2bd48a);--deep:light-dark(#00804a,#7ff0b8);--mist:light-dark(#eafaf2,#0d2419);--line:light-dark(#dfe6e2,#1f3a2c);--card:light-dark(#ffffff,#0b1c14);--onband:light-dark(#ffffff,#07130d)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-a{color:inherit}
-h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.05;margin:0}
-h1{font-size:clamp(38px,6vw,64px);max-width:21ch}
-h2{font-size:clamp(28px,3.6vw,40px);max-width:22ch}
-h3{font-size:20px;line-height:1.2}
-p{margin:0}
-.band{padding-block:clamp(36px,5vw,80px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1240px;margin:0 auto}
-nav{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding-block:18px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));padding-top:calc(18px + env(safe-area-inset-top,0px))}
-nav .brand{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:19px;text-decoration:none;margin-right:auto}
-nav a{text-decoration:none;font-size:15px;color:var(--mute)}
-nav a:hover{color:var(--ink)}
-.hero{padding-bottom:28px}
-.lede{font-size:clamp(17px,1.6vw,20px);color:var(--mute);max-width:58ch;margin-top:20px}
-.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
-.btn{display:inline-block;padding:12px 20px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line)}
-.btn.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.btn:hover{border-color:var(--green)}
-.stage{background:var(--green);padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-.fig{position:relative;height:clamp(450px,42vw,520px);max-width:1240px;margin:0 auto}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);max-width:1240px;margin:0 auto}
-.facts div{padding:18px 18px 18px 0;border-right:1px solid var(--line)}
-.facts div:last-child{border-right:0}
-.facts b{display:block;font-family:"Space Grotesk",sans-serif;font-size:22px;font-weight:600}
-.facts span{color:var(--mute);font-size:14px}
-.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:36px}
-.cols p,.two p,.split p{color:var(--mute);margin-top:10px}
-.mark{width:44px;height:44px;border-radius:12px;background:var(--mist);display:grid;place-items:center;margin-bottom:16px}
-.mark svg{width:24px;height:24px;fill:none;stroke:var(--deep);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tint{background:var(--mist)}
-.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,64px);align-items:start}
-.list{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:14px}
-.list li{padding-left:22px;position:relative}
-.list li::before{content:"";position:absolute;left:0;top:.6em;width:10px;height:10px;border-radius:3px;background:var(--green)}
-.list b{font-weight:600}
-pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0}
-.code-h{font-size:14px;color:var(--mute);margin:18px 0 8px}
-.machines{margin-top:26px;display:grid;gap:10px}
-.mrow{display:grid;grid-template-columns:minmax(8em,13em) minmax(0,1fr) 10.5em;gap:14px;align-items:center}
-.mrow .bar{height:26px;border-radius:6px;background:var(--green)}
-.mrow .lab{font-size:15px}
-.mrow .num{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute);font-size:14px;text-align:right}
-.total{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
-.total b{font-family:"Space Grotesk",sans-serif;font-size:clamp(32px,4vw,44px)}
-.note{font-size:14px;color:var(--mute);margin-top:14px;max-width:70ch}
-.models{margin-top:22px;display:grid;gap:14px}
-.mdl{display:grid;grid-template-columns:minmax(10em,17em) minmax(0,1fr) 13em;gap:14px;align-items:center}
-.mdl .lab b{display:block;font-weight:600;font-size:15px}
-.mdl .lab span{font-size:13px;color:var(--mute)}
-.rng{position:relative;height:26px;border-radius:6px;background:var(--mist)}
-.rng i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--green)}
-.rng i.one{background:var(--deep)}
-.mdl .num{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;text-align:right}
-h3.sub{margin-top:44px}
-.speed{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:18px;border-top:1px solid var(--line)}
-.speed div{padding:14px 14px 14px 0;border-bottom:1px solid var(--line)}
-.speed b{display:block;font-family:"Space Grotesk",sans-serif;font-size:clamp(22px,2.6vw,30px);font-weight:600}
-.speed span{display:block;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
-@media(max-width:700px){.speed{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.closing{background:var(--ink);color:var(--bg)}
-.closing p{color:color-mix(in srgb,var(--bg) 75%,var(--ink));margin-top:14px;max-width:56ch}
-.closing .btn{border-color:color-mix(in srgb,var(--bg) 40%,var(--ink))}
-.closing .btn.go{background:var(--green);color:var(--onband);border-color:var(--green)}
-footer{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:14px;color:var(--mute)}
-@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.split{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:820px){.fig{height:780px}}
-@media(max-width:600px){.mdl{grid-template-columns:minmax(0,1fr);gap:6px}.mdl .num{text-align:left}}
-@media(max-width:600px){.facts div{border-right:0;border-bottom:1px solid var(--line)}.facts div:last-child{border-bottom:0}.mrow{grid-template-columns:minmax(0,1fr) max-content}.mrow .num{text-align:right}.mrow .bar{grid-column:1 / -1;grid-row:2}nav a.opt{display:none}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* Neura Search front page. One violet, warm neutrals, a cream night; Instrument Sans for words,
+   Geist Mono for labels and numbers. Both fonts ship in fonts/ under the SIL Open Font License. */
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin.woff2) format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(fonts/geist-mono-latin.woff2) format("woff2");font-weight:400 600;font-style:normal;font-display:swap}
+:root{color-scheme:light dark;
+  --paper:light-dark(#ffffff,#151414);--paper-up:light-dark(#fdfdfc,#191817);--sand:light-dark(#f9f7f6,#1b1a19);
+  --ink:light-dark(#262626,#f0e3de);--ink-soft:light-dark(#5f5f5f,#a59e9b);--quiet:light-dark(#707070,#9a9390);
+  --line:light-dark(#ececec,rgba(240,227,222,.13));--rule:light-dark(#dcdcdc,rgba(240,227,222,.2));
+  --violet:#6c4aea;--violet-up:#7e5df0;--violet-ink:light-dark(#6c4aea,#b3a3ff);--violet-wash:light-dark(rgba(108,74,234,.1),rgba(179,163,255,.12));
+  --hl:light-dark(rgba(108,74,234,.26),rgba(140,115,240,.5));--cream:#fffbf5;--on-cream:#1f1f1f;
+  --ok:light-dark(#1b7a55,#4ec08e);--night:light-dark(#131217,#1e1d1c);
+  --sans:"Instrument Sans",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;
+  --press:cubic-bezier(.25,.46,.45,.94)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{font-size:17px;scroll-behavior:smooth;scroll-padding-top:84px}
+@media(min-width:1280px){html{font-size:17.5px}}
+body{font-family:var(--sans);line-height:1.25;letter-spacing:-.0025em;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent)}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--violet) 50%,transparent);outline-offset:2px;border-radius:6px}
+svg{display:block}
+h1,h2,h3{font-weight:500;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:2.5rem;line-height:.99}
+h2{font-size:2.1rem;line-height:1.02}
+h3{font-size:1.5rem;line-height:1.1}
+p{line-height:1.55}
+@media(min-width:768px){h1{font-size:4rem}h2{font-size:3.25rem}h3{font-size:2rem}}
+.mono{font-family:var(--mono)}
+.hl{background:linear-gradient(transparent 64%,var(--hl) 64%);border-radius:2px}
+.hl-w{background:linear-gradient(transparent 64%,rgba(255,251,245,.34) 64%);border-radius:2px}
+
+/* the drawn guides behind the page */
+.guides{position:fixed;inset:0;pointer-events:none;z-index:0}
+.guides i{position:absolute;top:0;bottom:0;width:1px;background:linear-gradient(var(--line) 50%,transparent 0) 0 0/1px 32px}
+.guides i:nth-child(1){left:calc(50% - 600px)}.guides i:nth-child(2){left:calc(50% + 600px)}
+.guides i:nth-child(3){left:calc(50% - 740px)}.guides i:nth-child(4){left:calc(50% + 740px)}
+@media(max-width:1240px){.guides i:nth-child(-n+2){display:none}}
+@media(max-width:1520px){.guides i:nth-child(n+3){display:none}}
+.cut{position:relative;z-index:1;height:80px}
+.cut::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,var(--line) 50%,transparent 0) 0 0/32px 1px}
+.cut::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,var(--line) 1px,transparent 1.5px) center/12px 12px;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.rm{position:absolute;width:14px;height:14px;border:1px solid var(--rule);border-radius:3px;background:var(--paper);z-index:2}
+.rm.tl{top:-7px;left:-7px}.rm.tr{top:-7px;right:-7px}.rm.bl{bottom:-7px;left:-7px}.rm.br{bottom:-7px;right:-7px}
+
+/* layout */
+.col{max-width:1200px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px));position:relative;z-index:1}
+@media(min-width:768px){.col{padding-inline:24px}}
+@media(min-width:1024px){.col{padding-inline:32px}}
+section{position:relative;z-index:1;padding-block:72px}
+@media(min-width:768px){section{padding-block:96px}}
+@media(min-width:1024px){section{padding-block:120px}}
+section.band{background:var(--sand)}
+.js .fade{opacity:0;transition:opacity 1.6s ease-out .1s}
+.js .fade.in{opacity:1}
+
+/* top bar */
+.top{position:fixed;top:0;left:0;right:0;z-index:60;height:calc(56px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);background:color-mix(in srgb,var(--paper) 92%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+@media(min-width:768px){.top{height:72px}}
+.top .in{max-width:1480px;height:100%;margin:0 auto;padding-inline:16px;display:flex;align-items:center;gap:8px}
+@media(min-width:768px){.top .in{padding-inline:24px}}
+.brand{display:flex;align-items:center;gap:9px;font-weight:500;letter-spacing:-.01em;text-decoration:none;white-space:nowrap}
+.brand svg{width:24px;height:24px;flex:none}
+.links{display:flex;gap:2px;margin-inline:auto}
+.links a{font-size:15px;font-weight:500;letter-spacing:-.01em;text-decoration:none;padding:6px 12px;border-radius:6px;border:1px solid transparent;transition:border-color .2s,background-color .2s}
+.links a:hover{border-color:var(--line);background:color-mix(in srgb,var(--line) 40%,transparent)}
+.right{display:flex;align-items:center;gap:8px;margin-left:auto}
+.right .ghost{font-size:14px;text-decoration:none;padding:6px 12px}
+.sq{width:32px;height:32px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--quiet);display:grid;place-items:center;cursor:pointer;flex:none}
+.sq svg{width:16px;height:16px}
+.sq .moon{display:none}
+:root[data-theme=dark] .sq .sun{display:none}:root[data-theme=dark] .sq .moon{display:block}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .sq .sun{display:none}:root:not([data-theme=light]) .sq .moon{display:block}}
+.burger{display:none}
+.sheet{display:none;position:fixed;left:0;right:0;top:calc(56px + env(safe-area-inset-top,0px));z-index:59;background:var(--paper);border-bottom:1px solid var(--line);padding:8px 16px 20px}
+.sheet.open{display:block}
+.sheet a:not(.btn){display:block;padding:14px 4px;font-size:1.125rem;font-weight:500;text-decoration:none;border-bottom:1px solid var(--line)}
+.sheet .btn{width:100%;margin-top:16px}
+@media(max-width:980px){.links,.right .ghost{display:none}.burger{display:grid}}
+@media(min-width:981px){.sheet.open{display:none}}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;font:500 1rem/1.2 var(--sans);letter-spacing:-.01em;border-radius:999px;padding:12px 24px;white-space:nowrap;text-decoration:none;cursor:pointer;transition:scale .16s var(--press),translate .16s var(--press),background-color .2s,border-color .2s,color .2s}
+.btn:active{scale:.98;translate:0 1px}
+.btn.violet{background:var(--violet);border-color:var(--violet);color:var(--cream)}
+.btn.violet:hover{background:var(--violet-up)}
+.btn.cream{background:var(--cream);border-color:var(--cream);color:var(--on-cream)}
+.btn.cream:hover{background:transparent;color:var(--cream)}
+.btn.small{padding:6px 14px;font-size:.875rem}
+.btn.big{padding:16px 28px;font-size:1.125rem}
+
+/* the violet panels: the opening and the close */
+.stage{max-width:1480px;margin:0 auto;padding:calc(64px + env(safe-area-inset-top,0px)) 8px 8px;position:relative;z-index:1}
+@media(min-width:768px){.stage{padding-top:80px}}
+.panel{position:relative;overflow:hidden;border-radius:16px;background:var(--violet);color:var(--cream);text-align:center;padding:72px 20px 104px}
+@media(min-width:768px){.panel{padding:112px 32px 144px}}
+.panel::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(255,251,245,.13) 1px,transparent 1.4px) 0 0/9px 9px}
+.panel .lamps{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,rgba(255,251,245,.42) 2px,transparent 2.6px) 4px 4px/27px 27px;-webkit-mask-image:radial-gradient(34% 46% at 8% 22%,#000,transparent 72%),radial-gradient(30% 40% at 90% 30%,#000,transparent 70%);mask-image:radial-gradient(34% 46% at 8% 22%,#000,transparent 72%),radial-gradient(30% 40% at 90% 30%,#000,transparent 70%)}
+.panel::after{content:"";position:absolute;left:-15%;right:-15%;bottom:-30%;height:90%;pointer-events:none;background:radial-gradient(50% 60% at 50% 100%,rgba(255,244,214,.34),rgba(255,244,214,0) 70%)}
+.panel>*{position:relative;z-index:1}
+.panel .lamps{z-index:0}
+.signline{display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;border:1px solid rgba(255,251,245,.4);border-radius:8px;padding:8px 16px;font-size:.875rem;margin-bottom:40px;background:var(--violet)}
+.signline .mono{letter-spacing:.1em;text-transform:uppercase}
+@media(max-width:560px){.signline{flex-direction:column;gap:4px}.signline .dot{display:none}}
+.panel h1,.panel h2{max-width:1080px;margin:0 auto 24px}
+.panel h2{font-size:2.4rem;line-height:1}
+@media(min-width:768px){.panel h2{font-size:4rem}}
+@media(min-width:1024px){.panel h1 .l2{display:block}}
+@media(max-width:480px){.panel h1{font-size:2.2rem}}
+.panel .sub{max-width:700px;margin:0 auto 36px;font-size:1.05rem;line-height:1.6}
+@media(min-width:768px){.panel .sub{font-size:1.125rem}}
+.panel .fine{margin-top:22px;font-size:.875rem;opacity:.88}
+.panel a:not(.btn){color:var(--cream)}
+
+/* section heads and their lit labels */
+.head{text-align:center;max-width:900px;margin:0 auto 56px}
+.head.left{text-align:left;margin:0}
+.head .sub{margin:20px auto 0;max-width:640px;font-size:1.1875rem;line-height:1.6;color:var(--ink-soft)}
+.head.left .sub{margin-inline:0}
+.tag{display:inline-flex;align-items:center;gap:10px;margin-bottom:20px;padding:7px 14px 7px 11px;border-radius:999px;background:linear-gradient(#15161d,#0b0c11);border:1px solid #272935;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 24px -16px rgba(124,58,237,.7);color:#cdbfff;font:500 .72rem/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;text-shadow:0 0 10px rgba(183,166,255,.45)}
+.tag .leds{display:inline-flex;gap:5px}
+.tag .leds i{width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 36% 36%,#fff 0 20%,var(--c) 34% 58%,var(--d) 100%);box-shadow:0 0 6px var(--c);animation:lamp 2.2s ease-in-out infinite}
+.tag .leds i:nth-child(1){--c:#b7a6ff;--d:#7c3aed}
+.tag .leds i:nth-child(2){--c:#a99cf6;--d:#5b49ec;animation-delay:.35s}
+.tag .leds i:nth-child(3){--c:#9fb0f5;--d:#2563eb;animation-delay:.7s}
+@keyframes lamp{50%{opacity:.45}}
+
+/* the night panel with the picture */
+.night{position:relative;overflow:hidden;border-radius:16px;background:var(--night);color:#f0e3de;padding:20px 20px 24px;border:1px solid light-dark(transparent,rgba(240,227,222,.1));box-shadow:0 40px 60px -40px rgba(30,16,80,.55)}
+.night::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.07) 1px,transparent 1.5px) 0 0/14px 14px}
+.night::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(36% 52% at 58% 50%,rgba(108,74,234,.32),rgba(108,74,234,0) 72%)}
+.night>*{position:relative;z-index:1}
+.fig{position:relative;height:clamp(440px,40vw,500px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.night .say{margin-top:18px;padding:18px 6px 0;border-top:1px solid rgba(240,227,222,.12);font-size:1.0625rem;line-height:1.55;color:#a59e9b;max-width:780px}
+.night .say b{color:#f0e3de;font-weight:500}
+@media(max-width:820px){.fig{height:790px}}
+
+/* three steps, ruled */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:48px}
+.steps>div{display:grid;grid-template-columns:28px 1fr;gap:0 8px;padding-top:18px;border-top:1px solid var(--rule)}
+.steps svg{width:18px;height:18px;margin-top:1px;color:var(--violet-ink);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.steps h3{font-size:1.125rem;line-height:1.3;letter-spacing:-.015em}
+.steps p{grid-column:2;margin-top:6px;font-size:.95rem;color:var(--ink-soft)}
+@media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr);gap:20px}}
+
+/* facts in a marked frame */
+.frame{position:relative;border:1px solid var(--line);margin-top:56px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.facts>div{padding:24px;border-right:1px solid var(--line)}
+.facts>div:last-child{border-right:0}
+.k{font:600 .6875rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--violet-ink)}
+.facts b{display:block;margin-top:14px;font-size:1.25rem;font-weight:500;letter-spacing:-.02em}
+.facts span{display:block;margin-top:6px;font-size:.9rem;line-height:1.5;color:var(--ink-soft)}
+@media(max-width:900px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts>div:nth-child(2){border-right:0}.facts>div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+@media(max-width:520px){.facts{grid-template-columns:minmax(0,1fr)}.facts>div{border-right:0;border-bottom:1px solid var(--line)}.facts>div:last-child{border-bottom:0}}
+
+/* two columns */
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;align-items:center}
+@media(min-width:900px){.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px}}
+.split .text p{margin-top:16px;font-size:1.1rem;line-height:1.6;color:var(--ink-soft)}
+.split .text .head{margin-bottom:0}
+.ticks{list-style:none;display:grid;gap:20px}
+.ticks li{display:grid;grid-template-columns:18px 1fr;gap:14px;font-size:1.0625rem;line-height:1.6}
+.ticks svg{width:16px;height:16px;margin-top:.32em;color:var(--violet-ink);fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ticks b{font-weight:500}
+.ticks span{color:var(--ink-soft)}
+.sum{margin-top:26px;padding-top:20px;border-top:1px solid var(--rule);font-weight:500;line-height:1.55}
+
+/* code, in a marked frame */
+.term{position:relative;border:1px solid var(--line);border-radius:4px;padding:10px}
+.term+.term{margin-top:28px}
+.term .cap{font:500 .72rem/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--quiet);padding:6px 6px 12px}
+.term pre{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:20px 22px;font:500 .8rem/1.75 var(--mono);overflow-x:auto;white-space:pre}
+.term .p{color:var(--violet-ink)}.term .s{color:var(--ok)}.term .c{color:var(--quiet)}
+
+/* the 10 billion pages */
+.sheet-wrap{position:relative;border:1px solid var(--line);border-radius:4px;padding:10px}
+.sheet-in{background:var(--paper-up);border:1px solid var(--line);border-radius:12px;padding:clamp(18px,3vw,32px)}
+.sheet-in .cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:baseline;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.sheet-in .cap b{font-size:1.125rem;font-weight:500;letter-spacing:-.015em}
+.sheet-in .cap span{font:500 .75rem/1.4 var(--mono);letter-spacing:.04em;color:var(--quiet)}
+.mrow{display:grid;grid-template-columns:minmax(8em,14em) minmax(0,1fr) 11.5em;gap:16px;align-items:center;padding-block:11px;border-bottom:1px dashed var(--line)}
+.mrow .lab{font-size:.95rem}
+.mrow .bar{height:20px;border-radius:5px;background:var(--violet)}
+.num{font:500 .8rem/1.3 var(--mono);font-variant-numeric:tabular-nums;color:var(--quiet);text-align:right;white-space:nowrap}
+.total{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin-top:22px}
+.total b{font-size:clamp(2.6rem,5vw,3.6rem);font-weight:500;letter-spacing:-.035em;line-height:1}
+.total span{color:var(--ink-soft)}
+.note{margin-top:16px;font-size:.9rem;line-height:1.6;color:var(--ink-soft);max-width:76ch}
+.part{margin-top:72px}
+.part>h3{font-size:1.6rem;letter-spacing:-.025em}
+@media(min-width:768px){.part>h3{font-size:2rem}}
+.part>p.lead{margin-top:12px;font-size:1.05rem;line-height:1.6;color:var(--ink-soft);max-width:70ch}
+.plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px}
+.plan{position:relative;border:1px solid var(--rule);border-radius:14px;padding:22px 20px 20px;background:var(--paper)}
+.plan.pick{border:1.5px solid var(--violet);box-shadow:0 18px 40px -28px rgba(108,74,234,.6)}
+.badge{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:var(--violet);color:var(--cream);font:600 .625rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;padding:5px 10px;border-radius:999px;white-space:nowrap}
+.plan h4{font-size:1.125rem;font-weight:500;letter-spacing:-.015em}
+.plan .price{margin-top:12px;font-size:2rem;font-weight:600;letter-spacing:-.03em;line-height:1}
+.plan .price small{font-size:.875rem;font-weight:400;letter-spacing:0;color:var(--quiet)}
+.plan .all{margin-top:8px;font-size:.875rem;color:var(--ink-soft)}
+.plan .all b{color:var(--ink);font-weight:500}
+@media(max-width:900px){.plans{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}}
+@media(max-width:440px){.plans{grid-template-columns:minmax(0,1fr)}}
+.models{margin-top:24px;display:grid}
+.mdl{display:grid;grid-template-columns:minmax(10em,17em) minmax(0,1fr) 13.5em;gap:16px;align-items:center;padding-block:12px;border-bottom:1px dashed var(--line)}
+.mdl .lab b{display:block;font-weight:500;font-size:1rem;letter-spacing:-.01em}
+.mdl .lab span{display:block;margin-top:2px;font-size:.8125rem;color:var(--quiet)}
+.rng{position:relative;height:20px;border-radius:5px;background:var(--violet-wash)}
+.rng i{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--violet)}
+.rng i.one{background:light-dark(#4b30c4,#8e78f2)}
+.mdl .num{color:var(--ink)}
+@media(max-width:640px){.mdl{grid-template-columns:minmax(0,1fr);gap:8px}.mdl .num{text-align:left}}
+@media(max-width:640px){.mrow{grid-template-columns:minmax(0,1fr) max-content;gap:8px 12px}.mrow .bar{grid-column:1 / -1;grid-row:2}}
+
+/* the closing panel, the ticker and the foot */
+.closing{padding-block:0 8px}
+.closing .stage{padding-top:0}
+.ticker{position:relative;z-index:1;overflow:hidden;border-block:1px solid var(--line);padding-block:16px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 64px,#000 calc(100% - 64px),transparent);mask-image:linear-gradient(90deg,transparent,#000 64px,#000 calc(100% - 64px),transparent)}
+.ticker .run{display:flex;gap:48px;width:max-content}
+@media(prefers-reduced-motion:no-preference){.ticker .run{animation:drift 42s linear infinite}}
+@keyframes drift{to{transform:translateX(-50%)}}
+.ticker span{font-size:.9375rem;color:var(--quiet);white-space:nowrap}
+footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inset-bottom,0px))}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+@media(min-width:768px){.fgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fgrid h5{font-size:.875rem;font-weight:500;margin-bottom:12px}
+.fgrid ul{list-style:none;display:grid;gap:8px}
+.fgrid a{font-size:.875rem;color:var(--quiet);text-decoration:none}
+.fgrid a:hover{color:var(--ink);text-decoration:underline}
+.fline{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;margin-top:40px;padding-top:20px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--quiet)}
+.fline .brand{color:var(--ink);font-size:.875rem}
+.fline .brand svg{width:20px;height:20px}
+.fline .end{margin-left:auto}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .fade{opacity:1;transition:none}.tag .leds i{animation:none}}
 </style>
 </head>
 <body>
-<nav>
-  <a class="brand" href="#top">Neura Search</a>
-  <a class="opt" href="#how">How it works</a>
-  <a class="opt" href="#agents">For agents</a>
-  <a href="#run">Run it</a>
-  <a href="https://github.com/buildNeura/neura-search">GitHub</a>
-</nav>
+<div class="guides" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
-<header class="band hero" id="top"><div class="wrap">
-  <h1>An open research library you run yourself.</h1>
-  <p class="lede">Your crawlers read the web. Your people add what they find. Your company's own knowledge sits beside both. Every answer cites its sources, and every confirmed finding stays for the next person.</p>
-  <div class="cta">
-    <a class="btn go" href="https://github.com/buildNeura/neura-search">Get the code</a>
-    <a class="btn" href="https://github.com/buildNeura/neura-search/blob/main/docs/developers.md">Developer docs</a>
+<header class="top"><div class="in">
+  <a class="brand" href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x=".5" y=".5" width="23" height="23" rx="6" fill="#16151c" stroke="rgba(255,255,255,.12)"/><path d="M7.25 16.75v-9.5l9.5 9.5v-9.5" fill="none" stroke="#c9bcff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.75" cy="7.25" r="1.9" fill="#fffbf5"/></svg>Neura Search</a>
+  <nav class="links" aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#brain">Company brain</a>
+    <a href="#agents">For agents</a>
+    <a href="#scale">At scale</a>
+    <a href="https://github.com/buildNeura/neura-search/blob/main/docs/developers.md">Docs</a>
+  </nav>
+  <div class="right">
+    <a class="ghost" href="https://github.com/buildNeura/neura-search">GitHub</a>
+    <a class="btn violet small" href="https://github.com/buildNeura/neura-search">Get the code</a>
+    <button class="sq burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sheet"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg></button>
+    <button class="sq" type="button" id="theme" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg><svg class="moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z"/></svg></button>
   </div>
 </div></header>
+<div class="sheet" id="sheet">
+  <a href="#how">How it works</a>
+  <a href="#brain">Company brain</a>
+  <a href="#agents">For agents</a>
+  <a href="#scale">At scale</a>
+  <a href="https://github.com/buildNeura/neura-search/blob/main/docs/developers.md">Docs</a>
+  <a href="https://github.com/buildNeura/neura-search">GitHub</a>
+  <a class="btn violet" href="https://github.com/buildNeura/neura-search">Get the code</a>
+</div>
 
-<section class="stage" aria-label="How a cited answer is made">
-  <div class="fig" id="fig"><svg id="pic" role="img" aria-label="The web, your people's research and your company's knowledge flow into one index, which answers a question with numbered sources."></svg></div>
-</section>
+<main id="top">
+<div class="stage">
+  <div class="panel">
+    <div class="lamps" aria-hidden="true"></div>
+    <div class="signline"><span class="mono">The open research library</span><span class="dot" aria-hidden="true">·</span><a href="https://github.com/buildNeura/neura-search/blob/main/LICENSE">Free software, AGPL-3.0</a></div>
+    <h1>An open research library <span class="l2">you run <span class="hl-w">yourself</span>.</span></h1>
+    <p class="sub">Your crawlers read the web. Your people add what they find. Your company's own knowledge sits beside both. Every answer cites its sources, and every confirmed finding stays for the next person.</p>
+    <a class="btn cream big" href="https://github.com/buildNeura/neura-search">Get the code</a>
+    <p class="fine">Runs on your machines · your models · <a href="https://github.com/buildNeura/neura-search/blob/main/docs/developers.md">read the docs</a></p>
+  </div>
+</div>
 
-<div class="band" style="padding-block:0"><div class="facts">
-  <div><b>Free software</b><span>AGPL-3.0. Nothing is sold; the index is yours.</span></div>
-  <div><b>Your models</b><span>Embeddings, reranker, chat and speech to text, each your choice.</span></div>
-  <div><b>Polite at any size</b><span>One request per site per second, however many bots run.</span></div>
-  <div><b>Built for agents</b><span>26 tools over MCP, the same over a REST API.</span></div>
-</div></div>
-
-<section class="band" id="how"><div class="wrap">
-  <h2>A library that writes itself as your people research.</h2>
-  <div class="cols">
-    <div>
-      <div class="mark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></div>
-      <h3>Crawl what matters</h3>
-      <p>Give the bots links, sitemaps or any text with links in it, and say how far to go: one page, a section, a whole site or the open web. They name themselves, obey robots.txt and take no for an answer.</p>
-    </div>
-    <div>
-      <div class="mark"><svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4M14 4v4h4"/></svg></div>
-      <h3>Keep what people find</h3>
-      <p>Researchers gather results into collections, reason across them and save the conclusions they confirm, linked to the evidence. The next search starts from there, not from zero.</p>
-    </div>
-    <div>
-      <div class="mark"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 11h10M4 16h7"/><circle cx="17.5" cy="16.5" r="3.5"/><path d="M20 19l2 2"/></svg></div>
-      <h3>Answer with sources</h3>
-      <p>Hybrid search by meaning and by words, with an optional reranker. Each result carries its score and its date. When nothing relevant exists, it says so instead of guessing.</p>
+<section id="how"><div class="col">
+  <div class="head fade">
+    <span class="tag"><span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>How it works</span>
+    <h2>A library that writes itself as your <span class="hl">people research</span>.</h2>
+    <p class="sub">The web, your people's research and your company's knowledge go into one index. Out comes an answer with numbered sources you can open.</p>
+  </div>
+  <div class="night fade">
+    <div class="fig" id="fig"><svg id="pic" role="img" aria-label="The web, your people's research and your company's knowledge flow into one index, which answers a question with numbered sources."></svg></div>
+    <p class="say"><b>One index, three sources.</b> The web your crawlers read, the research your people confirm and your company's own knowledge, each with who may see it.</p>
+  </div>
+  <div class="steps">
+    <div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><h3>Crawl what matters</h3><p>Give the bots links, sitemaps or any text with links in it, and say how far to go: one page, a section, a whole site or the open web. They name themselves, obey robots.txt and take no for an answer.</p></div>
+    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4M14 4v4h4"/></svg><h3>Keep what people find</h3><p>Researchers gather results into collections, reason across them and save the conclusions they confirm, linked to the evidence. The next search starts from there, not from zero.</p></div>
+    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 11h10M4 16h7"/><circle cx="17.5" cy="16.5" r="3.5"/><path d="M20 19l2 2"/></svg><h3>Answer with sources</h3><p>Hybrid search by meaning and by words, with an optional reranker. Each result carries its source and its date. When nothing relevant exists, it says so instead of guessing.</p></div>
+  </div>
+  <div class="frame fade">
+    <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
+    <div class="facts">
+      <div><span class="k">Licence</span><b>Free software</b><span>AGPL-3.0. Nothing is sold; the index is yours.</span></div>
+      <div><span class="k">Models</span><b>Your models</b><span>BGE-M3 and a reranker by default. Embeddings, reranker, chat and speech to text, each your choice.</span></div>
+      <div><span class="k">Manners</span><b>Polite at any size</b><span>One request per site per second, however many bots run.</span></div>
+      <div><span class="k">Agents</span><b>Built for agents</b><span>26 tools over MCP, the same over a REST API.</span></div>
     </div>
   </div>
 </div></section>
 
-<section class="band tint"><div class="wrap split">
-  <div>
-    <h2>And a company brain only your people can see.</h2>
+<section class="band" id="brain"><div class="col split">
+  <div class="text">
+    <div class="head left">
+      <span class="tag"><span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>Company brain</span>
+      <h2>And a company brain only your people can <span class="hl">see</span>.</h2>
+    </div>
     <p>Documents, email, helpdesk exports, team posts and recorded meetings go into the same index as the web, each with who may see it.</p>
   </div>
-  <ul class="list">
-    <li><b>Permissions on every piece.</b> The whole company, a role, a title, a department, or named people.</li>
-    <li><b>Recordings become text.</b> Meetings, calls and videos you upload are transcribed by the speech model you connect.</li>
-    <li><b>Research tools.</b> Reason over a set of results, chat with the brain, and analyse findings in a statistical workbench with charts and generated insights.</li>
-    <li><b>Procedures from knowledge.</b> Skills turn how your company does things into versioned, cited steps.</li>
-  </ul>
+  <div class="fade">
+    <ul class="ticks">
+      <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg><div><b>Permissions on every piece.</b> <span>The whole company, a role, a title, a department, or named people.</span></div></li>
+      <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg><div><b>Recordings become text.</b> <span>Meetings, calls and videos you upload are transcribed by the speech model you connect.</span></div></li>
+      <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg><div><b>Research tools.</b> <span>Reason over a set of results, chat with the brain, and analyse findings in a statistical workbench with charts and generated insights.</span></div></li>
+      <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg><div><b>Procedures from knowledge.</b> <span>Skills turn how your company does things into versioned, cited steps.</span></div></li>
+    </ul>
+    <p class="sum">Every search, every chat and every agent sees only what its person may see.</p>
+  </div>
 </div></section>
 
-<section class="band" id="agents"><div class="wrap split">
-  <div>
-    <h2>Your agents get a library they can cite.</h2>
+<section id="agents"><div class="col split">
+  <div class="text">
+    <div class="head left">
+      <span class="tag"><span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>For agents</span>
+      <h2>Your agents get a library they can <span class="hl">cite</span>.</h2>
+    </div>
     <p>Connect any MCP client. It signs in with OAuth and sees exactly what its person may see. Results come with node ids your agent can retrieve again tomorrow, so its answers stay checkable.</p>
     <p>Scripts use API keys and the REST twins of every tool. Your website can carry a search box over the public part.</p>
   </div>
-  <div>
-    <p class="code-h">An MCP client, any of them</p>
+  <div class="fade">
+    <div class="term"><i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
+      <p class="cap">An MCP client, any of them</p>
 <pre>{
-  "mcpServers": {
-    "neura-search": { "url": "https://search.example.com/brain/mcp" }
+  <span class="p">"mcpServers"</span>: {
+    <span class="p">"neura-search"</span>: {
+      <span class="p">"url"</span>: <span class="s">"https://search.example.com/brain/mcp"</span>
+    }
   }
 }</pre>
-    <p class="code-h">A script, with an API key</p>
-<pre>curl -s https://search.example.com/brain/v1/search \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"query": "why do battery cells lose capacity"}'</pre>
+    </div>
+    <div class="term"><i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
+      <p class="cap">A script, with an API key</p>
+<pre><span class="p">$</span> curl -s https://search.example.com/brain/v1/search \
+    -H "Authorization: Bearer $TOKEN" \
+    -H "Content-Type: application/json" \
+    -d <span class="s">'{"query": "why do battery cells lose capacity"}'</span></pre>
+    </div>
   </div>
 </div></section>
 
-<section class="band tint" id="run"><div class="wrap split">
-  <div>
-    <h2>One command on one machine. A fleet when you need it.</h2>
+<section class="band" id="run"><div class="col split">
+  <div class="text">
+    <div class="head left">
+      <span class="tag"><span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>Run it</span>
+      <h2>One command on one machine. A fleet when you <span class="hl">need it</span>.</h2>
+    </div>
     <p>The installer asks for your address and your models, generates every password, and starts everything. Add crawler machines later; they share one to-do list and one clock per site.</p>
+    <p>BGE-M3 and its reranker run on the same machine by default. Change either in one settings file: <a href="https://github.com/buildNeura/neura-search/blob/main/docs/models.md#the-defaults-and-where-to-change-them">every model, and where to change it</a>.</p>
   </div>
-  <div>
-<pre>git clone https://github.com/buildNeura/neura-search.git
-cd neura-search
-./install.sh
+  <div class="fade">
+    <div class="term"><i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
+      <p class="cap">On a fresh Linux machine</p>
+<pre><span class="p">$</span> git clone https://github.com/buildNeura/neura-search.git
+<span class="p">$</span> cd neura-search
+<span class="p">$</span> ./install.sh
 
-# more bots, when you want them
-docker compose --profile crawler up -d --scale crawler=3</pre>
-  </div>
-</div></section>
+<span class="c"># more bots, when you want them</span>
+<span class="p">$</span> docker compose --profile crawler up -d --scale crawler=3</pre>
+    </div>
+    <div class="term"><i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
+      <p class="cap">The models, in .env</p>
+<pre><span class="c"># the defaults, both on this machine</span>
+<span class="p">EMBED_URL</span>=http://embed:80/v1
+<span class="p">EMBEDDING_MODEL</span>=<span class="s">BAAI/bge-m3</span>
+<span class="p">RERANK_URL</span>=http://rerank:80
 
-<section class="band" id="scale"><div class="wrap">
-  <h2>10 billion pages on about $7,500 a month of machines.</h2>
-  <p class="note" style="font-size:16px">A worked example for one company: 29 rented servers, filled over two to three years, for a few thousand staff making up to five million searches a month.</p>
-  <div class="machines" id="machines"></div>
-  <div class="total"><b>≈ $7,500</b><span>a month, at Hetzner's list prices of 27 November 2026, before VAT</span></div>
-  <p class="note">An estimate: nobody has run Neura Search at this size, and it depends on storage and index changes that are not in this release yet. It pays for machines, not for the people who run them. Every machine and every trade-off is in <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md">the full example</a>.</p>
-
-  <h3 class="sub">How long it takes.</h3>
-  <p class="note" style="font-size:16px">The crawlers set the pace. More of them, and past a point more GPUs, fill the index sooner, and the whole build costs less, because storage and the index are rented from the first month.</p>
-  <div class="speed">
-    <div><b>3 years</b><span>about $7,400 a month</span><span>$267,000 in all</span></div>
-    <div><b>2 years</b><span>about $7,800 a month</span><span>$188,000 in all</span></div>
-    <div><b>1 year</b><span>about $10,200 a month</span><span>$122,000 in all</span></div>
-    <div><b>6 months</b><span>about $14,800 a month</span><span>$89,000 in all</span></div>
-  </div>
-  <p class="note">The embedding can also run on B200 or B300 GPUs rented by the hour, for about the same money at this model size; the B300 is no faster than the B200 for this work and costs more. Six months on B200s: about $90,000 in all with BGE-M3, about $471,000 with Qwen3-Embedding-8B.</p>
-
-  <h3 class="sub">At this size, the embedding model sets the bill.</h3>
-  <p class="note" style="font-size:16px">It reads every passage of every page: about 20 trillion tokens for 10 billion pages. A bigger model finds the right passage more often and costs more to run. Whole stack, built over two years:</p>
-  <div class="models" id="models"></div>
-  <p class="note">Ranges run from the cheapest GPU cloud (RunPod community, RTX 6000 Ada) to an all-Hetzner build (GEX430, four RTX PRO 6000 Blackwell), at November 2026 list prices. On four B200s the 8B model costs about $23,500 a month over two years; B300s cost more for the same speed. GPU time alone for 10 billion pages: about $16,000 with a 0.6B-class model, $305,000 to $463,000 with Qwen3-Embedding-8B. Building in one year instead of two roughly doubles the monthly figure. The 8B model also fits a company-sized install on one GPU server. Accuracy is from our own 30-question test; speeds beyond one published H100 measurement are estimates. <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md#using-qwen3-embedding-8b-instead">Provider by provider</a>.</p>
-</div></section>
-
-<section class="band closing"><div class="wrap">
-  <h2>Run your own research library.</h2>
-  <p>The code, the install script, the crawler and the docs are all in one repository. Read it, run it, change it.</p>
-  <div class="cta">
-    <a class="btn go" href="https://github.com/buildNeura/neura-search">Get the code</a>
-    <a class="btn" href="https://github.com/buildNeura/neura-search/blob/main/docs/crawler.md">How the crawler behaves</a>
+<span class="c"># a hosted reranker instead, at any time</span>
+<span class="p">RERANK_URL</span>=https://api.cohere.com/v2
+<span class="p">RERANK_FORMAT</span>=cohere
+<span class="p">RERANK_MODEL</span>=<span class="s">rerank-v3.5</span></pre>
+    </div>
   </div>
 </div></section>
 
-<footer class="band" style="padding-block:28px"><div class="wrap" style="display:flex;flex-wrap:wrap;gap:8px 24px;width:100%">
-  <span>Neura Search, built by Karthik Ramalingam. Free software under the AGPL-3.0.</span>
-  <a href="https://github.com/buildNeura/neura-search/issues">Questions and issues on GitHub</a>
-  <a href="https://github.com/buildNeura/neura-search/blob/main/SECURITY.md">Report a security issue</a>
+<section id="scale"><div class="col">
+  <div class="head fade">
+    <span class="tag"><span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>At scale</span>
+    <h2>10 billion pages on about <span class="hl">$7,500 a month</span> of machines.</h2>
+    <p class="sub">A worked example for one company: 29 rented servers, filled over two to three years, for a few thousand staff making up to five million searches a month.</p>
+  </div>
+
+  <div class="sheet-wrap fade"><i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
+    <div class="sheet-in">
+      <div class="cap"><b>The machines</b><span>Hetzner list prices · 27 November 2026 · before VAT</span></div>
+      <div id="machines"></div>
+      <div class="total"><b>≈ $7,500</b><span>a month, at Hetzner's list prices of 27 November 2026, before VAT</span></div>
+      <p class="note">An estimate: nobody has run Neura Search at this size, and it depends on storage and index changes that are not in this release yet. It pays for machines, not for the people who run them. Every machine and every trade-off is in <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md">the full example</a>.</p>
+    </div>
+  </div>
+
+  <div class="part">
+    <h3>How long it takes.</h3>
+    <p class="lead">The crawlers set the pace. More of them, and past a point more GPUs, fill the index sooner, and the whole build costs less, because storage and the index are rented from the first month.</p>
+    <div class="plans">
+      <div class="plan"><h4>3 years</h4><p class="price">$7,400<small> /mo, about</small></p><p class="all"><b>$267,000</b> in all</p></div>
+      <div class="plan"><h4>2 years</h4><p class="price">$7,800<small> /mo, about</small></p><p class="all"><b>$188,000</b> in all</p></div>
+      <div class="plan"><h4>1 year</h4><p class="price">$10,200<small> /mo, about</small></p><p class="all"><b>$122,000</b> in all</p></div>
+      <div class="plan pick"><span class="badge">Least in all</span><h4>6 months</h4><p class="price">$14,800<small> /mo, about</small></p><p class="all"><b>$89,000</b> in all</p></div>
+    </div>
+    <p class="note">The embedding can also run on B200 or B300 GPUs rented by the hour, for about the same money at this model size; the B300 is no faster than the B200 for this work and costs more. Six months on B200s: about $90,000 in all with BGE-M3, about $471,000 with Qwen3-Embedding-8B.</p>
+  </div>
+
+  <div class="part">
+    <h3>At this size, the embedding model sets the bill.</h3>
+    <p class="lead">It reads every passage of every page: about 20 trillion tokens for 10 billion pages. A bigger model finds the right passage more often and costs more to run. Whole stack, built over two years:</p>
+    <div class="models" id="models"></div>
+    <p class="note">Ranges run from the cheapest GPU cloud (RunPod community, RTX 6000 Ada) to an all-Hetzner build (GEX430, four RTX PRO 6000 Blackwell), at November 2026 list prices. On four B200s the 8B model costs about $23,500 a month over two years; B300s cost more for the same speed. GPU time alone for 10 billion pages: about $16,000 with a 0.6B-class model, $305,000 to $463,000 with Qwen3-Embedding-8B. Building in one year instead of two roughly doubles the monthly figure. The 8B model also fits a company-sized install on one GPU server. Accuracy is from our own 30-question test; speeds beyond one published H100 measurement are estimates. <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md#using-qwen3-embedding-8b-instead">Provider by provider</a>.</p>
+  </div>
+</div></section>
+
+<div class="closing"><div class="stage">
+  <div class="panel">
+    <div class="lamps" aria-hidden="true"></div>
+    <h2>Run your own research library.</h2>
+    <p class="sub">The code, the install script, the crawler and the docs are all in one repository. Read it, run it, change it.</p>
+    <a class="btn cream big" href="https://github.com/buildNeura/neura-search">Get the code</a>
+    <p class="fine"><a href="https://github.com/buildNeura/neura-search/blob/main/docs/crawler.md">How the crawler behaves</a></p>
+  </div>
+</div></div>
+</main>
+
+<div class="ticker" aria-hidden="true"><div class="run" id="run-line"></div></div>
+
+<footer><div class="col">
+  <div class="fgrid">
+    <div><h5>Product</h5><ul>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#brain">Company brain</a></li>
+      <li><a href="#agents">For agents</a></li>
+      <li><a href="#scale">At scale</a></li>
+    </ul></div>
+    <div><h5>Developers</h5><ul>
+      <li><a href="https://github.com/buildNeura/neura-search/blob/main/docs/developers.md">Developer docs</a></li>
+      <li><a href="https://github.com/buildNeura/neura-search/blob/main/docs/models.md">Models</a></li>
+      <li><a href="https://github.com/buildNeura/neura-search/blob/main/docs/crawler.md">The crawler</a></li>
+      <li><a href="https://github.com/buildNeura/neura-search/blob/main/docs/scaling.md">Scaling</a></li>
+    </ul></div>
+    <div><h5>Examples</h5><ul>
+      <li><a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md">10 billion pages</a></li>
+      <li><a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md#using-qwen3-embedding-8b-instead">With Qwen3-Embedding-8B</a></li>
+      <li><a href="https://github.com/buildNeura/neura-search#install">Install</a></li>
+    </ul></div>
+    <div><h5>Project</h5><ul>
+      <li><a href="https://github.com/buildNeura/neura-search">Source code</a></li>
+      <li><a href="https://github.com/buildNeura/neura-search/issues">Questions and issues</a></li>
+      <li><a href="https://github.com/buildNeura/neura-search/blob/main/SECURITY.md">Report a security issue</a></li>
+      <li><a href="https://github.com/buildNeura/neura-search/blob/main/LICENSE">Licence</a></li>
+    </ul></div>
+  </div>
+  <div class="fline">
+    <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x=".5" y=".5" width="23" height="23" rx="6" fill="#16151c" stroke="rgba(255,255,255,.12)"/><path d="M7.25 16.75v-9.5l9.5 9.5v-9.5" fill="none" stroke="#c9bcff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.75" cy="7.25" r="1.9" fill="#fffbf5"/></svg>Neura Search</span>
+    <span>Built by Karthik Ramalingam. Free software under the AGPL-3.0.</span>
+    <span class="end">The open research library.</span>
+  </div>
 </div></footer>
 
 <script>
 {
+const root=document.documentElement;
+document.getElementById('theme').addEventListener('click',()=>{
+  const now=root.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  const next=now==='dark'?'light':'dark';root.dataset.theme=next;
+  try{localStorage.setItem('ns-theme',next)}catch(e){}
+  draw();
+});
+const burger=document.querySelector('.burger'),sheet=document.getElementById('sheet');
+burger.addEventListener('click',()=>{const open=sheet.classList.toggle('open');burger.setAttribute('aria-expanded',open)});
+sheet.addEventListener('click',e=>{if(e.target.closest('a')){sheet.classList.remove('open');burger.setAttribute('aria-expanded',false)}});
+
+const fades=document.querySelectorAll('.fade');
+if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px'});fades.forEach(f=>io.observe(f))}else fades.forEach(f=>f.classList.add('in'));
+
+const SAYINGS=["Names itself on every request","Obeys robots.txt","Takes no for an answer","One request per site per second","Every answer cites its sources","Says so when nothing fits","Your models, your machines","Free under the AGPL-3.0"];
+document.getElementById('run-line').innerHTML=[...SAYINGS,...SAYINGS].map(t=>`<span>${t}</span>`).join('');
+
 const MACHINES=[["Storage and text",9,2601],["Vector index and serving",3,2277],["Bots and page reading",10,990],["Embedding, reranking, speech",4,856],["Monitoring, spare, backup",3,105]];
 const most=Math.max(...MACHINES.map(m=>m[2]));
+document.getElementById('machines').innerHTML=MACHINES.map(([l,n,e])=>`<div class="mrow"><span class="lab">${l}</span><div class="bar" style="width:${(e/most*100).toFixed(1)}%"></div><span class="num">${n} machines · €${e.toLocaleString('en-US')}</span></div>`).join('');
 const MODELS=[["BGE-M3 or Qwen3-Embedding-0.6B","22 and 20 of 30 right first",7500,7500],["Qwen3-Embedding-4B","not tested",13900,18800],["Qwen3-Embedding-8B in 8-bit","about a third cheaper",15500,22700],["Qwen3-Embedding-8B","24 of 30 right first, the best we tested",19900,26700]];
 const top=27500,usd=v=>'$'+v.toLocaleString('en-US');
 document.getElementById('models').innerHTML=MODELS.map(([m,acc,lo,hi])=>`<div class="mdl"><div class="lab"><b>${m}</b><span>${acc}</span></div><div class="rng"><i class="${lo===hi?'one':''}" style="left:${(lo===hi?0:lo/top*100).toFixed(1)}%;width:${(lo===hi?hi/top*100:(hi-lo)/top*100).toFixed(1)}%"></i></div><span class="num">${lo===hi?'about '+usd(lo):usd(lo)+' to '+usd(hi)} a month</span></div>`).join('');
-document.getElementById('machines').innerHTML=MACHINES.map(([l,n,e])=>`<div class="mrow"><span class="lab">${l}</span><div class="bar" style="width:${(e/most*100).toFixed(1)}%"></div><span class="num">${n} machines, €${e.toLocaleString('en-US')}</span></div>`).join('');
 
-const s=document.getElementById('pic'),box=document.getElementById('fig');
+/* the picture: three sources flow into one index, one cited answer comes out */
+const pic=document.getElementById('pic'),box=document.getElementById('fig');
+const C={card:'rgba(255,255,255,.045)',edge:'rgba(240,227,222,.14)',text:'#f0e3de',mute:'#a59e9b',lav:'#b3a3ff',dot:'#8b74f0',violet:'#6c4aea',cream:'#fffbf5',ink:'#262626',soft:'#5f5f5f'};
 const SOURCES=[
   {h:"The web",rows:["research.example.org/battery-ageing","standards.example.net/cell-tests","journal.example.com/2026/fade"]},
   {h:"Your people's research",rows:["Confirmed: fade doubles above 45 °C","Collection: supplier test results","Note linked to 3 sources"]},
   {h:"Your company's knowledge",rows:["Lab report Q3 (team: R&D)","Ticket #4182 battery returns","Meeting: cell review, transcript"]}];
-const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function wrap(text,fit){const out=[];let cur='';for(const w of text.split(' ')){if(cur&&(cur+' '+w).length>fit){out.push(cur);cur=w;}else cur=cur?cur+' '+w:w;}if(cur)out.push(cur);return out;}
-function card(x,y,w,src,i,vert){
-  const rh=vert?24:28,head=34,h=head+src.rows.length*rh+10;
-  let g=`<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="var(--card)"/>`;
-  g+=`<text x="${x+14}" y="${y+23}" font-family="Space Grotesk" font-weight="600" font-size="15" fill="var(--ink)">${esc(src.h)}</text>`;
-  src.rows.forEach((r,k)=>{const yy=y+head+k*rh+(vert?14:17);
-    g+=`<circle cx="${x+18}" cy="${yy-4}" r="4" fill="var(--green)"/><text x="${x+30}" y="${yy}" font-size="${vert?12.5:13}" fill="var(--mute)">${esc(r.length>(w/7.4)?r.slice(0,Math.floor(w/7.4)-1)+'…':r)}</text>`;});
-  return [g+'</g>',h];
+function lines(text,fit){const out=[];let cur='';for(const w of text.split(' ')){if(cur&&(cur+' '+w).length>fit){out.push(cur);cur=w}else cur=cur?cur+' '+w:w}if(cur)out.push(cur);return out}
+function source(x,y,w,src,vert){
+  const rh=vert?24:28,head=36,h=head+src.rows.length*rh+10,fit=Math.floor(w/7.2);
+  let g=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${C.card}" stroke="${C.edge}"/>`;
+  g+=`<text x="${x+14}" y="${y+24}" font-family="Instrument Sans" font-weight="500" font-size="15" fill="${C.text}">${esc(src.h)}</text>`;
+  src.rows.forEach((r,k)=>{const yy=y+head+k*rh+(vert?13:16);
+    g+=`<circle cx="${x+18}" cy="${yy-4}" r="3" fill="${C.dot}"/><text x="${x+30}" y="${yy}" font-family="Instrument Sans" font-size="${vert?12.5:13}" fill="${C.mute}">${esc(r.length>fit?r.slice(0,fit-1)+'…':r)}</text>`});
+  return [g,h];
+}
+function travel(d,dur,delay){return still?'':`<circle r="3" fill="${C.cream}" opacity=".9"><animateMotion dur="${dur}s" begin="${delay}s" repeatCount="indefinite" path="${d}"/></circle>`}
+function answer(x,y,w,h){
+  let g=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${C.cream}"/>`;
+  g+=`<text x="${x+18}" y="${y+26}" font-family="Geist Mono" font-weight="500" font-size="10.5" letter-spacing="1.4" fill="${C.violet}">ANSWER</text>`;
+  const q=lines("Why do battery cells lose capacity?",Math.max(8,Math.floor((w-36)/8.4)));
+  q.forEach((l,k)=>g+=`<text x="${x+18}" y="${y+52+k*21}" font-family="Instrument Sans" font-weight="500" font-size="16" fill="${C.ink}">${esc(l)}</text>`);
+  const body=lines("Capacity fades as the electrodes age, and heat speeds it up: fade roughly doubles above 45 °C [1][2]. Returns with this pattern match the lab's Q3 findings [3].",Math.max(8,Math.floor((w-36)/7.2)));
+  const t0=y+52+q.length*21+10;
+  body.forEach((l,k)=>g+=`<text x="${x+18}" y="${t0+k*21}" font-family="Instrument Sans" font-size="14" fill="${C.ink}">${esc(l)}</text>`);
+  const top=t0+body.length*21+14;
+  [["1","research.example.org"],["2","Confirmed finding, R&D"],["3","Lab report Q3"]].forEach(([n,t],k)=>{const yy=top+k*26;if(yy+10>y+h)return;
+    g+=`<rect x="${x+18}" y="${yy-13}" width="22" height="18" rx="5" fill="${C.violet}"/><text x="${x+29}" y="${yy}" text-anchor="middle" font-family="Geist Mono" font-size="11" font-weight="600" fill="${C.cream}">${n}</text><text x="${x+48}" y="${yy}" font-family="Instrument Sans" font-size="13" fill="${C.soft}">${esc(t)}</text>`});
+  return g;
 }
 function draw(){
   const W=box.clientWidth,H=box.clientHeight,vert=matchMedia('(max-width:820px)').matches;
   let out='';
   if(!vert){
-    const cw=Math.min(300,W*0.27),ch=34+3*28+10,gap=Math.max(6,(H-3*ch)/4),ix=W*0.47,iw=Math.min(150,W*0.13);
-    const ax=W-Math.min(340,W*0.31),aw=Math.min(340,W*0.31),ah=Math.min(300,H-60),ay=(H-ah)/2;
-    const nodes=[];for(let k=0;k<11;k++){nodes.push([ix+18+((k*37)%(iw-30)),ay+24+k*(ah-48)/10]);}
-    SOURCES.forEach((src,i)=>{const y=gap+i*(ch+gap);const [g,h]=card(0,y,cw,src,i,false);
-      const cy=y+h/2,n=nodes[2+i*3];
-      out+=`<path d="M${cw},${cy} C${cw+(ix-cw)/2},${cy} ${cw+(ix-cw)/2},${n[1]} ${n[0]},${n[1]}" fill="none" stroke="var(--onband)" stroke-width="2.5" opacity=".9"/>`+g;});
-    out+=`<rect x="${ix-6}" y="${ay}" width="${iw}" height="${ah}" rx="14" fill="color-mix(in srgb,var(--onband) 18%,transparent)"/>`;
-    for(let k=0;k<nodes.length-1;k++){const a=nodes[k],b=nodes[k+1];out+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--onband)" stroke-width="1.5" opacity=".7"/>`;}
-    nodes.forEach(n=>out+=`<circle cx="${n[0]}" cy="${n[1]}" r="6" fill="var(--onband)"/>`);
-    out+=`<text x="${ix+iw/2-6}" y="${ay-10}" text-anchor="middle" font-family="Space Grotesk" font-weight="600" font-size="15" fill="var(--onband)">One index</text>`;
-    [[nodes[2],ay+118],[nodes[6],ay+148],[nodes[9],ay+178]].forEach(([n,ty])=>out+=`<path d="M${n[0]},${n[1]} C${(n[0]+ax)/2},${n[1]} ${(n[0]+ax)/2},${ty} ${ax},${ty}" fill="none" stroke="var(--onband)" stroke-width="2" stroke-dasharray="5 5"/>`);
+    const cw=Math.min(300,W*.27),ch=36+3*28+10,gap=Math.max(6,(H-3*ch)/4),ix=W*.47,iw=Math.min(150,W*.13);
+    const ax=W-Math.min(340,W*.31),aw=Math.min(340,W*.31),ah=Math.min(320,H-50),ay=(H-ah)/2;
+    const nodes=[];for(let k=0;k<11;k++)nodes.push([ix+18+((k*37)%(iw-30)),ay+24+k*(ah-48)/10]);
+    out+=`<rect x="${ix-6}" y="${ay}" width="${iw}" height="${ah}" rx="12" fill="rgba(108,74,234,.2)" stroke="rgba(179,163,255,.35)"/>`;
+    out+=`<text x="${ix+iw/2-6}" y="${ay-12}" text-anchor="middle" font-family="Geist Mono" font-weight="500" font-size="11" letter-spacing="1.6" fill="${C.lav}">ONE INDEX</text>`;
+    SOURCES.forEach((src,i)=>{const y=gap+i*(ch+gap);const [g,h]=source(0,y,cw,src,false);
+      const cy=y+h/2,n=nodes[2+i*3],d=`M${cw},${cy} C${cw+(ix-cw)/2},${cy} ${cw+(ix-cw)/2},${n[1]} ${n[0]},${n[1]}`;
+      out+=`<path d="${d}" fill="none" stroke="${C.lav}" stroke-width="1.75" opacity=".55"/>`+travel(d,3.2,i*.9)+g});
+    for(let k=0;k<nodes.length-1;k++){const a=nodes[k],b=nodes[k+1];out+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${C.lav}" stroke-width="1.25" opacity=".6"/>`}
+    nodes.forEach(n=>out+=`<circle cx="${n[0]}" cy="${n[1]}" r="5" fill="${C.lav}"/>`);
+    [[nodes[2],ay+126],[nodes[6],ay+156],[nodes[9],ay+186]].forEach(([n,ty])=>out+=`<path d="M${n[0]},${n[1]} C${(n[0]+ax)/2},${n[1]} ${(n[0]+ax)/2},${ty} ${ax},${ty}" fill="none" stroke="${C.lav}" stroke-width="1.5" stroke-dasharray="4 5" opacity=".8"/>`);
     out+=answer(ax,ay,aw,ah);
   }else{
-    const cw=W,ch=24*3+44,step=ch+14;
-    SOURCES.forEach((src,i)=>{out+=card(0,i*step,cw,src,i,true)[0];});
-    const iy=3*step+6;
-    out+=`<rect x="0" y="${iy}" width="${W}" height="44" rx="12" fill="color-mix(in srgb,var(--onband) 18%,transparent)"/>`;
-    for(let k=0;k<9;k++){const x=24+k*(W-48)/8;out+=`<circle cx="${x}" cy="${iy+22}" r="6" fill="var(--onband)"/>`;if(k<8)out+=`<line x1="${x}" y1="${iy+22}" x2="${24+(k+1)*(W-48)/8}" y2="${iy+22}" stroke="var(--onband)" stroke-width="1.5"/>`;}
-    out+=answer(0,iy+60,W,H-(iy+60));
+    const step=24*3+46+14;
+    SOURCES.forEach((src,i)=>{out+=source(0,i*step,W,src,true)[0]});
+    const iy=3*step+18;
+    out+=`<text x="0" y="${iy-6}" font-family="Geist Mono" font-weight="500" font-size="11" letter-spacing="1.6" fill="${C.lav}">ONE INDEX</text>`;
+    out+=`<rect x="0" y="${iy}" width="${W}" height="44" rx="10" fill="rgba(108,74,234,.2)" stroke="rgba(179,163,255,.35)"/>`;
+    for(let k=0;k<9;k++){const x=24+k*(W-48)/8;if(k<8)out+=`<line x1="${x}" y1="${iy+22}" x2="${24+(k+1)*(W-48)/8}" y2="${iy+22}" stroke="${C.lav}" stroke-width="1.25" opacity=".6"/>`;out+=`<circle cx="${x}" cy="${iy+22}" r="5" fill="${C.lav}"/>`}
+    out+=answer(0,iy+62,W,H-(iy+62));
   }
-  s.innerHTML=out;
+  pic.innerHTML=out;
 }
-function answer(x,y,w,h){
-  let g=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="var(--card)"/>`;
-  const q=wrap("Why do battery cells lose capacity?",Math.max(8,Math.floor((w-36)/8.6)));
-  q.forEach((l,k)=>g+=`<text x="${x+18}" y="${y+30+k*21}" font-family="Space Grotesk" font-weight="600" font-size="16" fill="var(--ink)">${esc(l)}</text>`);
-  const lines=wrap("Capacity fades as the electrodes age, and heat speeds it up: fade roughly doubles above 45 °C [1][2]. Returns with this pattern match the lab's Q3 findings [3].",Math.max(8,Math.floor((w-36)/7.4)));
-  const t0=y+30+q.length*21+12;
-  lines.forEach((l,k)=>g+=`<text x="${x+18}" y="${t0+k*21}" font-size="14" fill="var(--ink)">${esc(l)}</text>`);
-  const top=t0+lines.length*21+14;
-  [["1","research.example.org"],["2","Confirmed finding, R&D"],["3","Lab report Q3"]].forEach(([n,t],k)=>{const yy=top+k*26;if(yy+10>y+h)return;
-    g+=`<rect x="${x+18}" y="${yy-13}" width="22" height="18" rx="5" fill="var(--green)"/><text x="${x+29}" y="${yy}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--onband)">${n}</text><text x="${x+48}" y="${yy}" font-size="13" fill="var(--mute)">${esc(t)}</text>`;});
-  return g;
-}
-const ro=new ResizeObserver(draw);ro.observe(box);draw();
+new ResizeObserver(draw).observe(box);draw();
 }
 </script>
 </body>

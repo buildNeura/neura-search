@@ -145,8 +145,11 @@ class RerankerSetting(BaseModel):
 @router.get("/admin/reranker")
 async def get_reranker(_: Principal = Depends(require_admin)) -> dict:
     from retrieval import reranker
-    return {**reranker._DEFAULTS, **(await billing_mod.get_setting("reranker", {}) or {}),
-            "available": reranker.available()}
+    shown = {**reranker._DEFAULTS, **(await billing_mod.get_setting("reranker", {}) or {})}
+    if reranker.settings.rerank_url:
+        # The model is whatever RERANK_URL serves; rerank-2.5 is only the hosted (Voyage) default.
+        shown["model"] = reranker.settings.rerank_model or "the model your RERANK_URL serves"
+    return {**shown, "available": reranker.available()}
 
 
 @router.post("/admin/reranker")
