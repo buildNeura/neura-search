@@ -6,7 +6,9 @@
 <title>Neura Search: the open research library you run yourself</title>
 <meta name="description" content="An open research library you run yourself: the web your crawlers read, the research your people do, and your company's own knowledge, in one cited index.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2316151c'/%3E%3Cpath d='M7.25 16.75v-9.5l9.5 9.5v-9.5' fill='none' stroke='%23c9bcff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16.75' cy='7.25' r='1.9' fill='%23fffbf5'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="brand/neura-favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/neura-favicon-32.png">
+<link rel="apple-touch-icon" href="brand/neura-favicon-180.png">
 <link rel="preload" href="fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>(function(){var d=document.documentElement;d.classList.add('js');try{var t=localStorage.getItem('ns-theme');if(t==='dark'||t==='light')d.dataset.theme=t}catch(e){}})();</script>
 <style>
@@ -70,14 +72,15 @@ section.band{background:var(--sand)}
 /* top bar */
 .top{position:fixed;top:0;left:0;right:0;z-index:60;height:calc(56px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);background:color-mix(in srgb,var(--paper) 92%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 @media(min-width:768px){.top{height:72px}}
-.top .in{max-width:1480px;height:100%;margin:0 auto;padding-inline:16px;display:flex;align-items:center;gap:8px}
+.top .in{max-width:1480px;height:100%;margin:0 auto;padding-inline:16px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
 @media(min-width:768px){.top .in{padding-inline:24px}}
-.brand{display:flex;align-items:center;gap:9px;font-weight:500;letter-spacing:-.01em;text-decoration:none;white-space:nowrap}
-.brand svg{width:24px;height:24px;flex:none}
-.links{display:flex;gap:2px;margin-inline:auto}
+.brand{display:flex;align-items:center;gap:9px;justify-self:start;font-weight:500;letter-spacing:-.01em;text-decoration:none;white-space:nowrap}
+.logo{width:24px;height:24px;flex:none;border-radius:6px;background:#121118;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);display:grid;place-items:center;overflow:hidden}
+.logo img{width:21px;height:21px;display:block}
+.links{display:flex;gap:2px;grid-column:2;justify-self:center}
 .links a{font-size:15px;font-weight:500;letter-spacing:-.01em;text-decoration:none;padding:6px 12px;border-radius:6px;border:1px solid transparent;transition:border-color .2s,background-color .2s}
 .links a:hover{border-color:var(--line);background:color-mix(in srgb,var(--line) 40%,transparent)}
-.right{display:flex;align-items:center;gap:8px;margin-left:auto}
+.right{display:flex;align-items:center;gap:8px;grid-column:3;justify-self:end}
 .right .ghost{font-size:14px;text-decoration:none;padding:6px 12px}
 .sq{width:32px;height:32px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--quiet);display:grid;place-items:center;cursor:pointer;flex:none}
 .sq svg{width:16px;height:16px}
@@ -138,16 +141,61 @@ section.band{background:var(--sand)}
 .tag .leds i:nth-child(3){--c:#9fb0f5;--d:#2563eb;animation-delay:.7s}
 @keyframes lamp{50%{opacity:.45}}
 
-/* the night panel with the picture */
-.night{position:relative;overflow:hidden;border-radius:16px;background:var(--night);color:#f0e3de;padding:20px 20px 24px;border:1px solid light-dark(transparent,rgba(240,227,222,.1));box-shadow:0 40px 60px -40px rgba(30,16,80,.55)}
-.night::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.07) 1px,transparent 1.5px) 0 0/14px 14px}
-.night::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(36% 52% at 58% 50%,rgba(108,74,234,.32),rgba(108,74,234,0) 72%)}
-.night>*{position:relative;z-index:1}
-.fig{position:relative;height:clamp(440px,40vw,500px)}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.night .say{margin-top:18px;padding:18px 6px 0;border-top:1px solid rgba(240,227,222,.12);font-size:1.0625rem;line-height:1.55;color:#a59e9b;max-width:780px}
-.night .say b{color:#f0e3de;font-weight:500}
-@media(max-width:820px){.fig{height:790px}}
+/* the live example: a question answered from three sources, in a product window */
+.show{position:relative;border:1px solid var(--line);border-radius:4px;padding:clamp(10px,2.6vw,32px);background:radial-gradient(55% 65% at 72% 38%,var(--violet-wash),transparent 72%),radial-gradient(circle,var(--line) 1px,transparent 1.5px) 0 0/12px 12px}
+.win{position:relative;background:var(--paper);border:1px solid var(--rule);border-radius:12px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.03),0 34px 64px -34px rgba(52,30,150,.42)}
+.wbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;height:46px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--paper-up)}
+.lights{display:flex;gap:6px}
+.lights i{width:10px;height:10px;border-radius:50%;background:var(--rule)}
+.addr{display:flex;align-items:center;gap:7px;font:500 .75rem/1 var(--mono);color:var(--quiet);background:var(--sand);border:1px solid var(--line);border-radius:7px;padding:6px 14px;white-space:nowrap}
+.addr svg,.who svg,.gh svg,.qbox svg,.seal svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.addr svg{width:11px;height:11px}
+.who{justify-self:end;display:flex;align-items:center;gap:6px;font:500 .6875rem/1 var(--mono);letter-spacing:.04em;color:var(--violet-ink);border:1px solid color-mix(in srgb,var(--violet) 32%,transparent);border-radius:999px;padding:5px 10px;white-space:nowrap}
+.who svg{width:11px;height:11px}
+.panes{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.src{padding:18px 16px 20px;background:var(--sand);border-right:1px solid var(--line)}
+.ptitle{font:600 .6875rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--quiet);padding:0 8px 14px}
+.grp+.grp{margin-top:12px}
+.gh{display:flex;align-items:center;gap:8px;font:500 .6875rem/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);padding:6px 8px}
+.gh svg{width:14px;height:14px;color:var(--violet-ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 10px;border-radius:9px;border:1px solid transparent;transition:background-color .4s,border-color .4s,box-shadow .4s,opacity .5s}
+.row b{font-weight:500;font-size:.9rem;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row small{grid-column:1;font:400 .72rem/1.3 var(--mono);color:var(--quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row em{grid-column:2;grid-row:1 / span 2;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--violet);color:var(--cream);font:600 .6875rem/1 var(--mono);font-style:normal;opacity:0;scale:.5;transition:opacity .35s,scale .35s var(--press)}
+.row.scan{background:color-mix(in srgb,var(--violet) 8%,transparent)}
+.row.hit{background:var(--paper);border-color:color-mix(in srgb,var(--violet) 38%,transparent);box-shadow:inset 3px 0 0 var(--violet),0 8px 20px -14px rgba(52,30,150,.5)}
+.row.hit em{opacity:1;scale:1}
+.win.done .row:not(.hit){opacity:.5}
+.ask{display:flex;flex-direction:column;padding:22px clamp(16px,2.4vw,28px) 20px;min-width:0}
+.qbox{display:flex;align-items:center;gap:10px;height:50px;padding:0 18px;border:1px solid var(--rule);border-radius:999px;background:var(--paper);box-shadow:0 10px 24px -18px rgba(52,30,150,.45)}
+.qbox svg{width:18px;height:18px;color:var(--quiet)}
+.qt{font-size:1.0625rem;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.caret{width:2px;height:1.25em;margin-left:-8px;background:var(--violet);opacity:0}
+.qbox.typing .caret{animation:blink 1s steps(1) infinite}
+@keyframes blink{0%{opacity:1}50%{opacity:0}}
+.ways{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ways span{display:inline-flex;align-items:center;gap:7px;font:500 .6875rem/1 var(--mono);letter-spacing:.05em;padding:6px 11px;border-radius:999px;border:1px solid var(--line);color:var(--quiet);transition:color .3s,border-color .3s,background-color .3s}
+.ways span::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--rule);transition:background-color .3s}
+.ways span.on{color:var(--violet-ink);border-color:color-mix(in srgb,var(--violet) 34%,transparent);background:var(--violet-wash)}
+.ways span.on::before{background:var(--violet)}
+.alabel{margin-top:24px;font:600 .6875rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--violet-ink);transition:opacity .3s}
+.ans{margin-top:10px;font-size:1.125rem;line-height:1.62;letter-spacing:-.01em}
+.ans .w{transition:opacity .28s}
+.ans .c{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 4px;margin-left:2px;border-radius:5px;background:var(--violet);color:var(--cream);font:600 .625rem/1 var(--mono);vertical-align:.2em}
+.refs{list-style:none;display:grid;gap:9px;margin-top:auto;padding-top:18px;border-top:1px dashed var(--rule)}
+.ans{margin-bottom:22px}
+.refs li{display:flex;align-items:center;gap:10px;font-size:.84rem;color:var(--ink-soft);transition:opacity .35s,translate .35s}
+.refs li em{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;flex:none;background:var(--violet);color:var(--cream);font:600 .625rem/1 var(--mono);font-style:normal}
+.refs li b{font-weight:500;color:var(--ink)}
+.seal{display:flex;align-items:center;gap:8px;margin-top:14px;font:500 .6875rem/1.3 var(--mono);letter-spacing:.04em;color:var(--ok);transition:opacity .4s}
+.seal svg{width:13px;height:13px}
+.win.play .ans .w:not(.on),.win.play .alabel:not(.on),.win.play .seal:not(.on){opacity:0}
+.win.play .refs li:not(.on){opacity:0;translate:0 6px}
+.win.fading .ask>*,.win.fading .row{opacity:0!important;transition:opacity .45s}
+.show .cap{margin-top:16px;padding-inline:4px;font-size:.95rem;line-height:1.55;color:var(--ink-soft);max-width:820px}
+.show .cap b{color:var(--ink);font-weight:500}
+@media(max-width:860px){.panes{grid-template-columns:minmax(0,1fr)}.ask{order:-1;border-bottom:1px solid var(--line);min-height:430px}.src{border-right:0}}
+@media(max-width:560px){.wbar{grid-template-columns:auto minmax(0,1fr)}.who{display:none}.addr{justify-self:end}.lights i{width:8px;height:8px}.ans{font-size:1.02rem}}
 
 /* three steps, ruled */
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:48px}
@@ -244,7 +292,8 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
 .fgrid a:hover{color:var(--ink);text-decoration:underline}
 .fline{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;margin-top:40px;padding-top:20px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--quiet)}
 .fline .brand{color:var(--ink);font-size:.875rem}
-.fline .brand svg{width:20px;height:20px}
+.fline .logo{width:20px;height:20px;border-radius:5px}
+.fline .logo img{width:17px;height:17px}
 .fline .end{margin-left:auto}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .fade{opacity:1;transition:none}.tag .leds i{animation:none}}
 </style>
@@ -253,7 +302,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
 <div class="guides" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
 <header class="top"><div class="in">
-  <a class="brand" href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x=".5" y=".5" width="23" height="23" rx="6" fill="#16151c" stroke="rgba(255,255,255,.12)"/><path d="M7.25 16.75v-9.5l9.5 9.5v-9.5" fill="none" stroke="#c9bcff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.75" cy="7.25" r="1.9" fill="#fffbf5"/></svg>Neura Search</a>
+  <a class="brand" href="#top"><span class="logo"><img src="brand/neura-favicon.svg" alt="" width="21" height="21"></span>Neura Search</a>
   <nav class="links" aria-label="Sections">
     <a href="#how">How it works</a>
     <a href="#brain">Company brain</a>
@@ -296,9 +345,48 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     <h2>A library that writes itself as your <span class="hl">people research</span>.</h2>
     <p class="sub">The web, your people's research and your company's knowledge go into one index. Out comes an answer with numbered sources you can open.</p>
   </div>
-  <div class="night fade">
-    <div class="fig" id="fig"><svg id="pic" role="img" aria-label="The web, your people's research and your company's knowledge flow into one index, which answers a question with numbered sources."></svg></div>
-    <p class="say"><b>One index, three sources.</b> The web your crawlers read, the research your people confirm and your company's own knowledge, each with who may see it.</p>
+  <div class="show fade">
+    <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
+    <div class="win done" id="demo" role="img" aria-label="An example: someone on the R&amp;D team asks why battery cells lose capacity. The answer is written from a web page, a finding their colleagues confirmed and the lab's Q3 report, each cited by number.">
+      <div class="wbar" aria-hidden="true">
+        <span class="lights"><i></i><i></i><i></i></span>
+        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.example.com</span>
+        <span class="who"><svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.2"/><path d="M1.8 10.6c.6-2 2.2-3 4.2-3s3.6 1 4.2 3"/></svg>Signed in · R&amp;D</span>
+      </div>
+      <div class="panes" aria-hidden="true">
+        <div class="src">
+          <p class="ptitle">One index · three sources</p>
+          <div class="grp">
+            <p class="gh"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c2.2 2.3 2.2 10.1 0 12.4M8 1.8c-2.2 2.3-2.2 10.1 0 12.4"/></svg>The web</p>
+            <div class="row hit" data-n="1"><b>Battery ageing, explained</b><small>research.example.org</small><em>1</em></div>
+            <div class="row"><b>Cell test standards</b><small>standards.example.net</small></div>
+          </div>
+          <div class="grp">
+            <p class="gh"><svg viewBox="0 0 16 16"><path d="M3.5 2h6l3 3v9h-9z"/><path d="M6 8.5h4.5M6 11h3M9.5 2v3h3"/></svg>Your people's research</p>
+            <div class="row hit" data-n="2"><b>Fade doubles above 45 °C</b><small>confirmed · linked to 3 sources</small><em>2</em></div>
+            <div class="row"><b>Supplier test results</b><small>collection</small></div>
+          </div>
+          <div class="grp">
+            <p class="gh"><svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>Your company's knowledge</p>
+            <div class="row hit" data-n="3"><b>Lab report Q3</b><small>R&amp;D only</small><em>3</em></div>
+            <div class="row"><b>Ticket #4182, battery returns</b><small>helpdesk</small></div>
+          </div>
+        </div>
+        <div class="ask">
+          <div class="qbox"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg><span class="qt" id="qt">Why do battery cells lose capacity?</span><i class="caret"></i></div>
+          <div class="ways"><span class="on">by meaning</span><span class="on">by words</span><span class="on">reranked</span></div>
+          <p class="alabel on">Answer</p>
+          <p class="ans" id="ans">Capacity fades as the electrodes age, and heat speeds it up: fade roughly doubles above 45 °C<span class="c">1</span><span class="c">2</span>. Returns with this pattern match the lab's Q3 findings<span class="c">3</span>.</p>
+          <ol class="refs">
+            <li class="on"><em>1</em><span><b>Battery ageing, explained</b> · research.example.org</span></li>
+            <li class="on"><em>2</em><span><b>Fade doubles above 45 °C</b> · confirmed by R&amp;D</span></li>
+            <li class="on"><em>3</em><span><b>Lab report Q3</b> · R&amp;D only</span></li>
+          </ol>
+          <p class="seal on"><svg viewBox="0 0 14 14"><rect x="2.5" y="6" width="9" height="6" rx="1.4"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6"/></svg>Written only from sources this person may see</p>
+        </div>
+      </div>
+    </div>
+    <p class="cap"><b>One index, three sources.</b> The web your crawlers read, the research your people confirm and your company's own knowledge, each with who may see it.</p>
   </div>
   <div class="steps">
     <div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><h3>Crawl what matters</h3><p>Give the bots links, sitemaps or any text with links in it, and say how far to go: one page, a section, a whole site or the open web. They name themselves, obey robots.txt and take no for an answer.</p></div>
@@ -475,7 +563,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     </ul></div>
   </div>
   <div class="fline">
-    <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x=".5" y=".5" width="23" height="23" rx="6" fill="#16151c" stroke="rgba(255,255,255,.12)"/><path d="M7.25 16.75v-9.5l9.5 9.5v-9.5" fill="none" stroke="#c9bcff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.75" cy="7.25" r="1.9" fill="#fffbf5"/></svg>Neura Search</span>
+    <span class="brand"><span class="logo"><img src="brand/neura-favicon.svg" alt="" width="17" height="17"></span>Neura Search</span>
     <span>Built by Karthik Ramalingam. Free software under the AGPL-3.0.</span>
     <span class="end">The open research library.</span>
   </div>
@@ -488,7 +576,6 @@ document.getElementById('theme').addEventListener('click',()=>{
   const now=root.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
   const next=now==='dark'?'light':'dark';root.dataset.theme=next;
   try{localStorage.setItem('ns-theme',next)}catch(e){}
-  draw();
 });
 const burger=document.querySelector('.burger'),sheet=document.getElementById('sheet');
 burger.addEventListener('click',()=>{const open=sheet.classList.toggle('open');burger.setAttribute('aria-expanded',open)});
@@ -507,66 +594,55 @@ const MODELS=[["BGE-M3 or Qwen3-Embedding-0.6B","22 and 20 of 30 right first",75
 const top=27500,usd=v=>'$'+v.toLocaleString('en-US');
 document.getElementById('models').innerHTML=MODELS.map(([m,acc,lo,hi])=>`<div class="mdl"><div class="lab"><b>${m}</b><span>${acc}</span></div><div class="rng"><i class="${lo===hi?'one':''}" style="left:${(lo===hi?0:lo/top*100).toFixed(1)}%;width:${(lo===hi?hi/top*100:(hi-lo)/top*100).toFixed(1)}%"></i></div><span class="num">${lo===hi?'about '+usd(lo):usd(lo)+' to '+usd(hi)} a month</span></div>`).join('');
 
-/* the picture: three sources flow into one index, one cited answer comes out */
-const pic=document.getElementById('pic'),box=document.getElementById('fig');
-const C={card:'rgba(255,255,255,.045)',edge:'rgba(240,227,222,.14)',text:'#f0e3de',mute:'#a59e9b',lav:'#b3a3ff',dot:'#8b74f0',violet:'#6c4aea',cream:'#fffbf5',ink:'#262626',soft:'#5f5f5f'};
-const SOURCES=[
-  {h:"The web",rows:["research.example.org/battery-ageing","standards.example.net/cell-tests","journal.example.com/2026/fade"]},
-  {h:"Your people's research",rows:["Confirmed: fade doubles above 45 °C","Collection: supplier test results","Note linked to 3 sources"]},
-  {h:"Your company's knowledge",rows:["Lab report Q3 (team: R&D)","Ticket #4182 battery returns","Meeting: cell review, transcript"]}];
-const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function lines(text,fit){const out=[];let cur='';for(const w of text.split(' ')){if(cur&&(cur+' '+w).length>fit){out.push(cur);cur=w}else cur=cur?cur+' '+w:w}if(cur)out.push(cur);return out}
-function source(x,y,w,src,vert){
-  const rh=vert?24:28,head=36,h=head+src.rows.length*rh+10,fit=Math.floor(w/7.2);
-  let g=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${C.card}" stroke="${C.edge}"/>`;
-  g+=`<text x="${x+14}" y="${y+24}" font-family="Instrument Sans" font-weight="500" font-size="15" fill="${C.text}">${esc(src.h)}</text>`;
-  src.rows.forEach((r,k)=>{const yy=y+head+k*rh+(vert?13:16);
-    g+=`<circle cx="${x+18}" cy="${yy-4}" r="3" fill="${C.dot}"/><text x="${x+30}" y="${yy}" font-family="Instrument Sans" font-size="${vert?12.5:13}" fill="${C.mute}">${esc(r.length>fit?r.slice(0,fit-1)+'…':r)}</text>`});
-  return [g,h];
-}
-function travel(d,dur,delay){return still?'':`<circle r="3" fill="${C.cream}" opacity=".9"><animateMotion dur="${dur}s" begin="${delay}s" repeatCount="indefinite" path="${d}"/></circle>`}
-function answer(x,y,w,h){
-  let g=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${C.cream}"/>`;
-  g+=`<text x="${x+18}" y="${y+26}" font-family="Geist Mono" font-weight="500" font-size="10.5" letter-spacing="1.4" fill="${C.violet}">ANSWER</text>`;
-  const q=lines("Why do battery cells lose capacity?",Math.max(8,Math.floor((w-36)/8.4)));
-  q.forEach((l,k)=>g+=`<text x="${x+18}" y="${y+52+k*21}" font-family="Instrument Sans" font-weight="500" font-size="16" fill="${C.ink}">${esc(l)}</text>`);
-  const body=lines("Capacity fades as the electrodes age, and heat speeds it up: fade roughly doubles above 45 °C [1][2]. Returns with this pattern match the lab's Q3 findings [3].",Math.max(8,Math.floor((w-36)/7.2)));
-  const t0=y+52+q.length*21+10;
-  body.forEach((l,k)=>g+=`<text x="${x+18}" y="${t0+k*21}" font-family="Instrument Sans" font-size="14" fill="${C.ink}">${esc(l)}</text>`);
-  const top=t0+body.length*21+14;
-  [["1","research.example.org"],["2","Confirmed finding, R&D"],["3","Lab report Q3"]].forEach(([n,t],k)=>{const yy=top+k*26;if(yy+10>y+h)return;
-    g+=`<rect x="${x+18}" y="${yy-13}" width="22" height="18" rx="5" fill="${C.violet}"/><text x="${x+29}" y="${yy}" text-anchor="middle" font-family="Geist Mono" font-size="11" font-weight="600" fill="${C.cream}">${n}</text><text x="${x+48}" y="${yy}" font-family="Instrument Sans" font-size="13" fill="${C.soft}">${esc(t)}</text>`});
-  return g;
-}
-function draw(){
-  const W=box.clientWidth,H=box.clientHeight,vert=matchMedia('(max-width:820px)').matches;
-  let out='';
-  if(!vert){
-    const cw=Math.min(300,W*.27),ch=36+3*28+10,gap=Math.max(6,(H-3*ch)/4),ix=W*.47,iw=Math.min(150,W*.13);
-    const ax=W-Math.min(340,W*.31),aw=Math.min(340,W*.31),ah=Math.min(320,H-50),ay=(H-ah)/2;
-    const nodes=[];for(let k=0;k<11;k++)nodes.push([ix+18+((k*37)%(iw-30)),ay+24+k*(ah-48)/10]);
-    out+=`<rect x="${ix-6}" y="${ay}" width="${iw}" height="${ah}" rx="12" fill="rgba(108,74,234,.2)" stroke="rgba(179,163,255,.35)"/>`;
-    out+=`<text x="${ix+iw/2-6}" y="${ay-12}" text-anchor="middle" font-family="Geist Mono" font-weight="500" font-size="11" letter-spacing="1.6" fill="${C.lav}">ONE INDEX</text>`;
-    SOURCES.forEach((src,i)=>{const y=gap+i*(ch+gap);const [g,h]=source(0,y,cw,src,false);
-      const cy=y+h/2,n=nodes[2+i*3],d=`M${cw},${cy} C${cw+(ix-cw)/2},${cy} ${cw+(ix-cw)/2},${n[1]} ${n[0]},${n[1]}`;
-      out+=`<path d="${d}" fill="none" stroke="${C.lav}" stroke-width="1.75" opacity=".55"/>`+travel(d,3.2,i*.9)+g});
-    for(let k=0;k<nodes.length-1;k++){const a=nodes[k],b=nodes[k+1];out+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${C.lav}" stroke-width="1.25" opacity=".6"/>`}
-    nodes.forEach(n=>out+=`<circle cx="${n[0]}" cy="${n[1]}" r="5" fill="${C.lav}"/>`);
-    [[nodes[2],ay+126],[nodes[6],ay+156],[nodes[9],ay+186]].forEach(([n,ty])=>out+=`<path d="M${n[0]},${n[1]} C${(n[0]+ax)/2},${n[1]} ${(n[0]+ax)/2},${ty} ${ax},${ty}" fill="none" stroke="${C.lav}" stroke-width="1.5" stroke-dasharray="4 5" opacity=".8"/>`);
-    out+=answer(ax,ay,aw,ah);
-  }else{
-    const step=24*3+46+14;
-    SOURCES.forEach((src,i)=>{out+=source(0,i*step,W,src,true)[0]});
-    const iy=3*step+18;
-    out+=`<text x="0" y="${iy-6}" font-family="Geist Mono" font-weight="500" font-size="11" letter-spacing="1.6" fill="${C.lav}">ONE INDEX</text>`;
-    out+=`<rect x="0" y="${iy}" width="${W}" height="44" rx="10" fill="rgba(108,74,234,.2)" stroke="rgba(179,163,255,.35)"/>`;
-    for(let k=0;k<9;k++){const x=24+k*(W-48)/8;if(k<8)out+=`<line x1="${x}" y1="${iy+22}" x2="${24+(k+1)*(W-48)/8}" y2="${iy+22}" stroke="${C.lav}" stroke-width="1.25" opacity=".6"/>`;out+=`<circle cx="${x}" cy="${iy+22}" r="5" fill="${C.lav}"/>`}
-    out+=answer(0,iy+62,W,H-(iy+62));
+/* the live example: type the question, search three ways, write the answer, light each source as it is cited */
+const win=document.getElementById('demo');
+if(win&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const qt=document.getElementById('qt'),qbox=win.querySelector('.qbox'),QUESTION=qt.textContent;
+  const ans=document.getElementById('ans');
+  for(const node of [...ans.childNodes]){
+    if(node.nodeType===3){const frag=document.createDocumentFragment();
+      node.textContent.split(/(\s+)/).forEach(part=>{if(!part)return;
+        if(/^\s+$/.test(part)){frag.appendChild(document.createTextNode(part));return}
+        const s=document.createElement('span');s.className='w';s.textContent=part;frag.appendChild(s)});
+      node.replaceWith(frag)}
+    else node.classList.add('w')}
+  const words=[...ans.querySelectorAll('.w')],rows=[...win.querySelectorAll('.row')],ways=[...win.querySelectorAll('.ways span')];
+  const label=win.querySelector('.alabel'),refs=[...win.querySelectorAll('.refs li')],seal=win.querySelector('.seal');
+  let timers=[],running=false;
+  const at=(ms,fn)=>timers.push(setTimeout(fn,ms));
+  function reset(){
+    win.classList.add('play');win.classList.remove('done','fading');
+    qt.textContent='';qbox.classList.add('typing');
+    [...ways,label,seal,...words,...refs].forEach(e=>e.classList.remove('on'));
+    rows.forEach(r=>r.classList.remove('hit','scan'));
   }
-  pic.innerHTML=out;
+  function play(){
+    timers.forEach(clearTimeout);timers=[];reset();
+    let t=450;
+    for(let i=1;i<=QUESTION.length;i++){const n=i;at(t,()=>{qt.textContent=QUESTION.slice(0,n)});t+=42}
+    t+=300;at(t,()=>qbox.classList.remove('typing'));
+    ways.forEach((w,i)=>at(t+i*380,()=>w.classList.add('on')));
+    rows.forEach((r,i)=>{at(t+120+i*120,()=>r.classList.add('scan'));at(t+520+i*120,()=>r.classList.remove('scan'))});
+    t+=1450;at(t,()=>label.classList.add('on'));t+=250;
+    words.forEach(w=>{at(t,()=>{w.classList.add('on');
+      if(w.classList.contains('c')){const row=win.querySelector(`.row[data-n="${w.textContent}"]`);if(row)row.classList.add('hit')}});
+      t+=w.classList.contains('c')?260:62});
+    t+=250;refs.forEach((r,i)=>at(t+i*170,()=>r.classList.add('on')));
+    t+=700;at(t,()=>{seal.classList.add('on');win.classList.add('done')});
+    t+=5200;at(t,()=>win.classList.add('fading'));
+    t+=520;at(t,()=>{if(running)play()});
+  }
+  function finish(){timers.forEach(clearTimeout);timers=[];
+    qt.textContent=QUESTION;qbox.classList.remove('typing');win.classList.remove('play','fading');win.classList.add('done');
+    [...ways,label,seal,...words,...refs].forEach(e=>e.classList.add('on'));
+    rows.forEach(r=>{r.classList.remove('scan');if(r.dataset.n)r.classList.add('hit')});}
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(es=>es.forEach(e=>{
+      if(e.isIntersecting&&!running){running=true;play()}
+      else if(!e.isIntersecting&&running){running=false;finish()}
+    }),{threshold:.35}).observe(win);
+  }
 }
-new ResizeObserver(draw).observe(box);draw();
 }
 </script>
 </body>
