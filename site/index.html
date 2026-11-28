@@ -141,6 +141,13 @@ section.band{background:var(--sand)}
 .tag .leds i:nth-child(3){--c:#9fb0f5;--d:#2563eb;animation-delay:.7s}
 @keyframes lamp{50%{opacity:.45}}
 
+/* two views of How it works: the real graph view, and how an answer is made */
+.tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 auto 22px}
+.tabs button{font:500 .9rem/1 var(--sans);letter-spacing:-.01em;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;transition:background-color .2s,border-color .2s,color .2s,scale .16s var(--press)}
+.tabs button:hover{border-color:var(--rule)}
+.tabs button:active{scale:.98}
+.tabs button[aria-selected=true]{background:var(--violet);border-color:var(--violet);color:var(--cream)}
+.shot{display:block;width:100%;height:auto;background:#f4f6fb}
 /* the live example: a question answered from three sources, in a product window */
 .show{position:relative;border:1px solid var(--line);border-radius:4px;padding:clamp(10px,2.6vw,32px);background:radial-gradient(55% 65% at 72% 38%,var(--violet-wash),transparent 72%),radial-gradient(circle,var(--line) 1px,transparent 1.5px) 0 0/12px 12px}
 .win{position:relative;background:var(--paper);border:1px solid var(--rule);border-radius:12px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.03),0 34px 64px -34px rgba(52,30,150,.42)}
@@ -345,7 +352,23 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     <h2>A library that writes itself as your <span class="hl">people research</span>.</h2>
     <p class="sub">The web, your people's research and your company's knowledge go into one index. Out comes an answer with numbered sources you can open.</p>
   </div>
-  <div class="show fade">
+  <div class="tabs" role="tablist" aria-label="Two views of how it works">
+    <button type="button" role="tab" id="t-graph" aria-controls="tab-graph" aria-selected="true">The graph view</button>
+    <button type="button" role="tab" id="t-flow" aria-controls="tab-flow" aria-selected="false" tabindex="-1">How an answer is made</button>
+  </div>
+  <div class="show fade" id="tab-graph" role="tabpanel" aria-labelledby="t-graph">
+    <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
+    <div class="win">
+      <div class="wbar" aria-hidden="true">
+        <span class="lights"><i></i><i></i><i></i></span>
+        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.example.com</span>
+        <span class="who"><svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.2"/><path d="M1.8 10.6c.6-2 2.2-3 4.2-3s3.6 1 4.2 3"/></svg>Signed in · Example Labs</span>
+      </div>
+      <a href="shots/graph-search-2400.webp" title="Open the full-size screenshot"><img class="shot" src="shots/graph-search-1440.webp" srcset="shots/graph-search-1440.webp 1440w, shots/graph-search-2400.webp 2400w" sizes="(min-width: 1240px) 1130px, 100vw" width="1440" height="900" loading="lazy" decoding="async" alt="Neura Search's graph view. The question 'Why do battery cells lose capacity?' has 13 results, highlighted on the graph as their own connected set, with buttons to analyse, compare, focus, collect or open them in a workbench. The results panel lists the lab's Q3 report first (0.87), then Wikipedia's Capacity loss (0.73), each with its source."></a>
+    </div>
+    <p class="cap"><b>The graph view, on a test install.</b> 102 passages from Wikipedia on batteries, and 11 documents of Example Labs, a made-up company. The question's 13 results are highlighted as their own graph, ready to analyse, compare or collect.</p>
+  </div>
+  <div class="show fade" id="tab-flow" role="tabpanel" aria-labelledby="t-flow" hidden>
     <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
     <div class="win done" id="demo" role="img" aria-label="An example: someone on the R&amp;D team asks why battery cells lose capacity. The answer is written from a web page, a finding their colleagues confirmed and the lab's Q3 report, each cited by number.">
       <div class="wbar" aria-hidden="true">
@@ -580,6 +603,13 @@ document.getElementById('theme').addEventListener('click',()=>{
 const burger=document.querySelector('.burger'),sheet=document.getElementById('sheet');
 burger.addEventListener('click',()=>{const open=sheet.classList.toggle('open');burger.setAttribute('aria-expanded',open)});
 sheet.addEventListener('click',e=>{if(e.target.closest('a')){sheet.classList.remove('open');burger.setAttribute('aria-expanded',false)}});
+
+const tabs=[...document.querySelectorAll('.tabs [role=tab]')];
+function pick(tab){tabs.forEach(t=>{const on=t===tab;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;
+  document.getElementById(t.getAttribute('aria-controls')).hidden=!on});}
+tabs.forEach((t,i)=>{t.addEventListener('click',()=>pick(t));
+  t.addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+    const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];pick(n);n.focus();e.preventDefault()})});
 
 const fades=document.querySelectorAll('.fade');
 if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px'});fades.forEach(f=>io.observe(f))}else fades.forEach(f=>f.classList.add('in'));
