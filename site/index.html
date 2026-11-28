@@ -113,6 +113,15 @@ section.band{background:var(--sand)}
 .panel .lamps{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,rgba(255,251,245,.42) 2px,transparent 2.6px) 4px 4px/27px 27px;-webkit-mask-image:radial-gradient(34% 46% at 8% 22%,#000,transparent 72%),radial-gradient(30% 40% at 90% 30%,#000,transparent 70%);mask-image:radial-gradient(34% 46% at 8% 22%,#000,transparent 72%),radial-gradient(30% 40% at 90% 30%,#000,transparent 70%)}
 .panel::after{content:"";position:absolute;left:-15%;right:-15%;bottom:-30%;height:90%;pointer-events:none;background:radial-gradient(50% 60% at 50% 100%,rgba(255,244,214,.34),rgba(255,244,214,0) 70%)}
 .panel>*{position:relative;z-index:1}
+.hero .panel{min-height:calc(100svh - 56px - 16px - env(safe-area-inset-top,0px));display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(28px,6vh,96px) 20px clamp(36px,8vh,120px)}
+@media(min-width:768px){.hero .panel{min-height:calc(100svh - 72px - 16px);padding:clamp(32px,7vh,112px) 32px clamp(40px,9vh,136px)}}
+.hero .signline{margin-bottom:clamp(14px,4vh,40px)}
+.hero h1{font-size:clamp(2.1rem,min(6.2vw,8.6vh),4.5rem);margin-bottom:clamp(12px,2.6vh,24px)}
+.hero .sub{margin-bottom:clamp(16px,3.6vh,36px);font-size:clamp(.98rem,min(1.6vw,2.3vh),1.125rem)}
+.hero .fine{margin-top:clamp(12px,2.4vh,22px)}
+@media(max-height:560px) and (min-width:700px){.hero .btn.big{padding:12px 24px;font-size:1rem}}
+@media(max-width:767px){.hero .panel{padding:clamp(18px,3.6vh,48px) 18px clamp(22px,4.4vh,56px)}.hero .signline{margin-bottom:clamp(12px,2.8vh,32px)}.hero h1{font-size:clamp(1.9rem,min(9vw,6.4vh),2.6rem)}.hero .sub{font-size:clamp(.92rem,2.3vh,1.05rem);line-height:1.5}.hero .btn.big{padding:13px 24px;font-size:1.02rem}}
+.board{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0!important}
 .panel .lamps{z-index:0}
 .signline{display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;border:1px solid rgba(255,251,245,.4);border-radius:8px;padding:8px 16px;font-size:.875rem;margin-bottom:40px;background:var(--violet)}
 .signline .mono{letter-spacing:.1em;text-transform:uppercase}
@@ -264,6 +273,23 @@ video.flow::-webkit-media-controls-start-playback-button{display:none!important;
 .part>h3{font-size:1.6rem;letter-spacing:-.025em}
 @media(min-width:768px){.part>h3{font-size:2rem}}
 .part>p.lead{margin-top:12px;font-size:1.05rem;line-height:1.6;color:var(--ink-soft);max-width:70ch}
+.pickers{display:grid;gap:12px;padding:18px 0 6px}
+.pick-row{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:8px 16px;align-items:center}
+.pk{font:600 .6875rem/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--quiet)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:500 .86rem/1 var(--sans);letter-spacing:-.01em;padding:8px 13px;border-radius:999px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
+.seg button:hover{border-color:var(--violet)}
+.seg button[aria-pressed=true]{background:var(--violet);border-color:var(--violet);color:var(--cream)}
+.seg button small{font:500 .68rem var(--mono);opacity:.8;margin-left:5px}
+@media(max-width:640px){.pick-row{grid-template-columns:minmax(0,1fr)}}
+.vs-h{margin-top:26px}
+.vs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.vs button{text-align:left;border:1px solid var(--rule);border-radius:12px;background:var(--paper);padding:14px 16px;cursor:pointer;color:var(--ink);font:inherit}
+.vs button[aria-pressed=true]{border:1.5px solid var(--violet);box-shadow:0 14px 30px -24px rgba(108,74,234,.7)}
+.vs b{display:block;font-size:.95rem;font-weight:500}
+.vs .m{display:block;margin-top:6px;font-size:1.5rem;font-weight:600;letter-spacing:-.03em}
+.vs small{display:block;margin-top:4px;font-size:.78rem;color:var(--quiet)}
+@media(max-width:640px){.vs{grid-template-columns:minmax(0,1fr)}}
 .plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px}
 .plan{position:relative;border:1px solid var(--rule);border-radius:14px;padding:22px 20px 20px;background:var(--paper)}
 .plan.pick{border:1.5px solid var(--violet);box-shadow:0 18px 40px -28px rgba(108,74,234,.6)}
@@ -338,9 +364,9 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
 </div>
 
 <main id="top">
-<div class="stage">
+<div class="stage hero">
   <div class="panel">
-    <div class="lamps" aria-hidden="true"></div>
+    <canvas class="board" aria-hidden="true"></canvas>
     <div class="signline"><span class="mono">The open research library</span><span class="dot" aria-hidden="true">·</span><a href="https://github.com/buildNeura/neura-search/blob/main/LICENSE">Free software, AGPL-3.0</a></div>
     <h1>An open research library <span class="l2">you run <span class="hl-w">yourself</span>.</span></h1>
     <p class="sub">Your crawlers read the web. Your people add what they find. Your company's own knowledge sits beside both. Every answer cites its sources, and every confirmed finding stays for the next person.</p>
@@ -366,7 +392,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     <div class="win">
       <div class="wbar" aria-hidden="true">
         <span class="lights"><i></i><i></i><i></i></span>
-        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.example.com</span>
+        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.yoursite.com</span>
         <span class="who"><svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.2"/><path d="M1.8 10.6c.6-2 2.2-3 4.2-3s3.6 1 4.2 3"/></svg>Signed in · Example Labs</span>
       </div>
       <video class="shot flow" autoplay muted loop playsinline preload="auto" poster="shots/workflow-poster.webp?v=4" data-still="shots/workflow-anim.webp?v=4" width="1280" height="800" aria-label="A recording of graph search on a test install: the question 'Why do battery cells lose capacity?' is typed, 14 results appear and are highlighted as their own graph, then the lab report is opened, showing its text, labels and related findings."><source src="shots/workflow.mp4?v=4" type="video/mp4"></video>
@@ -378,7 +404,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     <div class="win">
       <div class="wbar" aria-hidden="true">
         <span class="lights"><i></i><i></i><i></i></span>
-        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.example.com</span>
+        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.yoursite.com</span>
         <span class="who"><svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.2"/><path d="M1.8 10.6c.6-2 2.2-3 4.2-3s3.6 1 4.2 3"/></svg>Signed in · Example Labs</span>
       </div>
       <video class="shot flow" autoplay muted loop playsinline preload="metadata" poster="shots/reason-poster.webp?v=4" data-still="shots/reason-anim.webp?v=4" width="1280" height="800" aria-label="A recording of Reason on a test install: the question is searched and its results highlighted as a graph, Reason checks it against the graph step by step and writes an answer with its sources, then the nodes it used are highlighted on the graph."><source src="shots/reason.mp4?v=4" type="video/mp4"></video>
@@ -390,7 +416,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     <div class="win">
       <div class="wbar" aria-hidden="true">
         <span class="lights"><i></i><i></i><i></i></span>
-        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.example.com</span>
+        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.yoursite.com</span>
         <span class="who"><svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.2"/><path d="M1.8 10.6c.6-2 2.2-3 4.2-3s3.6 1 4.2 3"/></svg>Signed in · Example Labs</span>
       </div>
       <video class="shot flow" autoplay muted loop playsinline preload="metadata" poster="shots/workbench-poster.webp?v=4" data-still="shots/workbench-anim.webp?v=4" width="1280" height="800" aria-label="A recording of the analysis workbench on the 14 results: the overview, an embedding map, clusters, topics, a word cloud, relationships and correlations, then an AI interpretation of the embedding map."><source src="shots/workbench.mp4?v=4" type="video/mp4"></video>
@@ -402,7 +428,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     <div class="win done" id="demo" role="img" aria-label="An example: someone on the R&amp;D team asks why battery cells lose capacity. The answer is written from a web page, a finding their colleagues confirmed and the lab's Q3 report, each cited by number.">
       <div class="wbar" aria-hidden="true">
         <span class="lights"><i></i><i></i><i></i></span>
-        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.example.com</span>
+        <span class="addr"><svg viewBox="0 0 12 12"><rect x="2" y="5.2" width="8" height="5.3" rx="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4"/></svg>search.yoursite.com</span>
         <span class="who"><svg viewBox="0 0 12 12"><circle cx="6" cy="4.2" r="2.2"/><path d="M1.8 10.6c.6-2 2.2-3 4.2-3s3.6 1 4.2 3"/></svg>Signed in · R&amp;D</span>
       </div>
       <div class="panes" aria-hidden="true">
@@ -449,7 +475,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     <i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
     <div class="facts">
       <div><span class="k">Licence</span><b>Free software</b><span>AGPL-3.0. Nothing is sold; the index is yours.</span></div>
-      <div><span class="k">Models</span><b>Your models</b><span>BGE-M3 and a reranker by default. Embeddings, reranker, chat and speech to text, each your choice.</span></div>
+      <div><span class="k">Models</span><b>Your models</b><span>Qwen3-Embedding-8B and Qwen3-Reranker-8B by default, with one DeepInfra key. Every model your choice.</span></div>
       <div><span class="k">Manners</span><b>Polite at any size</b><span>One request per site per second, however many bots run.</span></div>
       <div><span class="k">Agents</span><b>Built for agents</b><span>26 tools over MCP, the same over a REST API.</span></div>
     </div>
@@ -490,14 +516,14 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
 <pre>{
   <span class="p">"mcpServers"</span>: {
     <span class="p">"neura-search"</span>: {
-      <span class="p">"url"</span>: <span class="s">"https://search.example.com/brain/mcp"</span>
+      <span class="p">"url"</span>: <span class="s">"https://search.yoursite.com/brain/mcp"</span>
     }
   }
 }</pre>
     </div>
     <div class="term"><i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
       <p class="cap">A script, with an API key</p>
-<pre><span class="p">$</span> curl -s https://search.example.com/brain/v1/search \
+<pre><span class="p">$</span> curl -s https://search.yoursite.com/brain/v1/search \
     -H "Authorization: Bearer $TOKEN" \
     -H "Content-Type: application/json" \
     -d <span class="s">'{"query": "why do battery cells lose capacity"}'</span></pre>
@@ -512,7 +538,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
       <h2>One command on one machine. A fleet when you <span class="hl">need it</span>.</h2>
     </div>
     <p>The installer asks for your address and your models, generates every password, and starts everything. Add crawler machines later; they share one to-do list and one clock per site.</p>
-    <p>BGE-M3 and its reranker run on the same machine by default. Change either in one settings file: <a href="https://github.com/buildNeura/neura-search/blob/main/docs/models.md#the-defaults-and-where-to-change-them">every model, and where to change it</a>.</p>
+    <p>One DeepInfra key runs every model by default: Qwen3-Embedding-8B, Qwen3-Reranker-8B and DeepSeek V4 Pro. Or keep everything on your machines: <a href="https://github.com/buildNeura/neura-search/blob/main/docs/models.md#the-defaults-and-where-to-change-them">every model, and where to change it</a>.</p>
   </div>
   <div class="fade">
     <div class="term"><i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
@@ -526,15 +552,13 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     </div>
     <div class="term"><i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
       <p class="cap">The models, in .env</p>
-<pre><span class="c"># the defaults, both on this machine</span>
-<span class="p">EMBED_URL</span>=http://embed:80/v1
-<span class="p">EMBEDDING_MODEL</span>=<span class="s">BAAI/bge-m3</span>
-<span class="p">RERANK_URL</span>=http://rerank:80
+<pre><span class="c"># the default: one key for every model</span>
+<span class="p">DEEPINFRA_API_KEY</span>=<span class="s">...</span>
+<span class="c"># Qwen3-Embedding-8B, Qwen3-Reranker-8B, DeepSeek V4 Pro</span>
 
-<span class="c"># a hosted reranker instead, at any time</span>
-<span class="p">RERANK_URL</span>=https://api.cohere.com/v2
-<span class="p">RERANK_FORMAT</span>=cohere
-<span class="p">RERANK_MODEL</span>=<span class="s">rerank-v3.5</span></pre>
+<span class="c"># or embeddings on this machine, no account</span>
+<span class="p">EMBED_URL</span>=http://embed:80/v1
+<span class="p">EMBEDDING_MODEL</span>=<span class="s">Qwen/Qwen3-Embedding-0.6B</span></pre>
     </div>
   </div>
 </div></section>
@@ -542,36 +566,26 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
 <section id="scale"><div class="col">
   <div class="head fade">
     <span class="tag"><span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>At scale</span>
-    <h2>10 billion pages on about <span class="hl">$7,500 a month</span> of machines.</h2>
-    <p class="sub">A worked example for one company: 29 rented servers, filled over two to three years, for a few thousand staff making up to five million searches a month.</p>
+    <h2>10 billion pages for about <span class="hl">$17,400 a month</span>.</h2>
+    <p class="sub">A worked example for one company: 29 rented servers and the default models, Qwen3-Embedding-8B and Qwen3-Reranker-8B, filled over two years, for a few thousand staff making up to five million searches a month. Pick other models, GPUs and build times below.</p>
   </div>
 
   <div class="sheet-wrap fade"><i class="rm tl"></i><i class="rm tr"></i><i class="rm bl"></i><i class="rm br"></i>
-    <div class="sheet-in">
-      <div class="cap"><b>The machines</b><span>Hetzner list prices · 27 November 2026 · before VAT</span></div>
-      <div id="machines"></div>
-      <div class="total"><b>≈ $7,500</b><span>a month, at Hetzner's list prices of 27 November 2026, before VAT</span></div>
-      <p class="note">An estimate: nobody has run Neura Search at this size, and it depends on storage and index changes that are not in this release yet. It pays for machines, not for the people who run them. Every machine and every trade-off is in <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md">the full example</a>.</p>
+    <div class="sheet-in calc" id="calc">
+      <div class="cap"><b>Price it yourself</b><span>List prices · 27–28 November 2026 · before VAT</span></div>
+      <div class="pickers">
+        <div class="pick-row"><span class="pk">Embedding model</span><div class="seg" data-key="embed"></div></div>
+        <div class="pick-row"><span class="pk">It runs on</span><div class="seg" data-key="embed_on"></div></div>
+        <div class="pick-row"><span class="pk">Reranker</span><div class="seg" data-key="rerank"></div></div>
+        <div class="pick-row"><span class="pk">It runs on</span><div class="seg" data-key="rerank_on"></div></div>
+        <div class="pick-row"><span class="pk">Build time</span><div class="seg" data-key="months"></div></div>
+      </div>
+      <div class="total"><b id="c-month">$17,366</b><span id="c-all">a month · $416,778 over the build</span></div>
+      <div id="c-parts"></div>
+      <p class="pk vs-h">The same choices with each embedding model</p>
+      <div class="vs" id="c-vs"></div>
+      <p class="note">An estimate: nobody has run Neura Search at this size, and it depends on storage and index changes that are not in this release yet. It pays for machines and models, not for the people who run them. GPU speeds beyond one published H100 measurement are estimates; accuracy is from our own 30-question test. Every figure comes from <a href="https://github.com/buildNeura/neura-search/blob/main/tools/cost_model.py">one script</a>, and every machine and trade-off is in <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md">the full example</a>.</p>
     </div>
-  </div>
-
-  <div class="part">
-    <h3>How long it takes.</h3>
-    <p class="lead">The crawlers set the pace. More of them, and past a point more GPUs, fill the index sooner, and the whole build costs less, because storage and the index are rented from the first month.</p>
-    <div class="plans">
-      <div class="plan"><h4>3 years</h4><p class="price">$7,400<small> /mo, about</small></p><p class="all"><b>$267,000</b> in all</p></div>
-      <div class="plan"><h4>2 years</h4><p class="price">$7,800<small> /mo, about</small></p><p class="all"><b>$188,000</b> in all</p></div>
-      <div class="plan"><h4>1 year</h4><p class="price">$10,200<small> /mo, about</small></p><p class="all"><b>$122,000</b> in all</p></div>
-      <div class="plan pick"><span class="badge">Least in all</span><h4>6 months</h4><p class="price">$14,800<small> /mo, about</small></p><p class="all"><b>$89,000</b> in all</p></div>
-    </div>
-    <p class="note">The embedding can also run on B200 or B300 GPUs rented by the hour, for about the same money at this model size; the B300 is no faster than the B200 for this work and costs more. Six months on B200s: about $90,000 in all with BGE-M3, about $471,000 with Qwen3-Embedding-8B.</p>
-  </div>
-
-  <div class="part">
-    <h3>At this size, the embedding model sets the bill.</h3>
-    <p class="lead">It reads every passage of every page: about 20 trillion tokens for 10 billion pages. A bigger model finds the right passage more often and costs more to run. Whole stack, built over two years:</p>
-    <div class="models" id="models"></div>
-    <p class="note">Ranges run from the cheapest GPU cloud (RunPod community, RTX 6000 Ada) to an all-Hetzner build (GEX430, four RTX PRO 6000 Blackwell), at November 2026 list prices. On four B200s the 8B model costs about $23,500 a month over two years; B300s cost more for the same speed. GPU time alone for 10 billion pages: about $16,000 with a 0.6B-class model, $305,000 to $463,000 with Qwen3-Embedding-8B. Building in one year instead of two roughly doubles the monthly figure. The 8B model also fits a company-sized install on one GPU server. Accuracy is from our own 30-question test; speeds beyond one published H100 measurement are estimates. <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md#using-qwen3-embedding-8b-instead">Provider by provider</a>.</p>
   </div>
 </div></section>
 
@@ -664,12 +678,62 @@ if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.fo
 const SAYINGS=["Names itself on every request","Obeys robots.txt","Takes no for an answer","One request per site per second","Every answer cites its sources","Says so when nothing fits","Your models, your machines","Free under the AGPL-3.0"];
 document.getElementById('run-line').innerHTML=[...SAYINGS,...SAYINGS].map(t=>`<span>${t}</span>`).join('');
 
-const MACHINES=[["Storage and text",9,2601],["Vector index and serving",3,2277],["Bots and page reading",10,990],["Embedding, reranking, speech",4,856],["Monitoring, spare, backup",3,105]];
-const most=Math.max(...MACHINES.map(m=>m[2]));
-document.getElementById('machines').innerHTML=MACHINES.map(([l,n,e])=>`<div class="mrow"><span class="lab">${l}</span><div class="bar" style="width:${(e/most*100).toFixed(1)}%"></div><span class="num">${n} machines · €${e.toLocaleString('en-US')}</span></div>`).join('');
-const MODELS=[["BGE-M3 or Qwen3-Embedding-0.6B","22 and 20 of 30 right first",7500,7500],["Qwen3-Embedding-4B","not tested",13900,18800],["Qwen3-Embedding-8B in 8-bit","about a third cheaper",15500,22700],["Qwen3-Embedding-8B","24 of 30 right first, the best we tested",19900,26700]];
-const top=27500,usd=v=>'$'+v.toLocaleString('en-US');
-document.getElementById('models').innerHTML=MODELS.map(([m,acc,lo,hi])=>`<div class="mdl"><div class="lab"><b>${m}</b><span>${acc}</span></div><div class="rng"><i class="${lo===hi?'one':''}" style="left:${(lo===hi?0:lo/top*100).toFixed(1)}%;width:${(lo===hi?hi/top*100:(hi-lo)/top*100).toFixed(1)}%"></i></div><span class="num">${lo===hi?'about '+usd(lo):usd(lo)+' to '+usd(hi)} a month</span></div>`).join('');
+const P=/*prices*/{"models": ["0.6B", "4B", "8B"], "speed": {"0.6B": 14.5, "4B": 2.0714285714285716, "8B": 1.0}, "accuracy": {"0.6B": "20 of 30 right first", "4B": "not tested", "8B": "23 of 30 right first (24 at full size)"}, "offers": {"deepinfra": {"name": "DeepInfra API", "kind": "api"}, "rp-6000ada": {"name": "RunPod RTX 6000 Ada", "kind": "hourly", "price": 0.74, "thr8b": 13480, "est": true}, "rp-h100": {"name": "RunPod H100", "kind": "hourly", "price": 2.69, "thr8b": 36625, "est": false}, "rp-b200": {"name": "RunPod B200", "kind": "hourly", "price": 5.98, "thr8b": 83323, "est": true}, "gex45": {"name": "Hetzner GEX45", "kind": "monthly", "price": 235.4, "thr8b": 3555, "est": true}, "gex430": {"name": "Hetzner GEX430", "kind": "monthly", "price": 3958.9000000000005, "thr8b": 65029, "est": true}}, "api_embed": {"0.6B": 0.005, "4B": 0.01, "8B": 0.01}, "api_rerank": {"0.6B": 0.01, "4B": 0.025, "8B": 0.05}, "builds": {"6": 11036, "12": 8313, "24": 6897, "36": 6461}, "embed_tokens": 20000000000000, "rerank_tokens_a_month": 38000000000, "peak": 3, "hours_a_month": 730, "speech_gpu": 235.4, "default": {"embed": "8B", "embed_on": "deepinfra", "rerank": "8B", "rerank_on": "deepinfra", "months": 24}, "check": {"default_a_month": 17365.73}}/*end prices*/;
+/* the price picker: the same formulas as tools/cost_model.py, over the same numbers */
+const money=v=>'$'+Math.round(v).toLocaleString('en-US');
+function embedTotal(m,on,months){const o=P.offers[on];if(o.kind==='api')return P.embed_tokens/1e6*P.api_embed[m];
+  const thr=o.thr8b*P.speed[m];if(o.kind==='hourly')return P.embed_tokens/thr/3600*o.price;
+  return Math.ceil(P.embed_tokens/(thr*months*P.hours_a_month*3600))*o.price*months;}
+function rerankMonth(m,on){if(!m)return 0;const o=P.offers[on];if(o.kind==='api')return P.rerank_tokens_a_month/1e6*P.api_rerank[m];
+  const need=P.rerank_tokens_a_month/(P.hours_a_month*3600)*P.peak,n=Math.ceil(need/(o.thr8b*P.speed[m]));
+  return n*(o.kind==='hourly'?o.price*P.hours_a_month:o.price);}
+function plan(s){const e=embedTotal(s.embed,s.embed_on,s.months);
+  const parts={machines:P.builds[String(s.months)],speech:P.speech_gpu,embedding:e/s.months,reranking:rerankMonth(s.rerank,s.rerank_on)};
+  const a=Object.values(parts).reduce((x,y)=>x+y,0);return{parts,a,all:a*s.months,e};}
+const calc=document.getElementById('calc');
+if(calc){
+  const st={...P.default};
+  const OPTS={embed:P.models.map(m=>[m,'Qwen3-Embedding-'+m]),embed_on:Object.entries(P.offers).map(([k,o])=>[k,o.name]),
+    rerank:[['','None'],...P.models.map(m=>[m,'Qwen3-Reranker-'+m])],rerank_on:['deepinfra','gex45','rp-h100','rp-b200'].map(k=>[k,P.offers[k].name]),
+    months:[[6,'6 months'],[12,'1 year'],[24,'2 years'],[36,'3 years']]};
+  calc.querySelectorAll('.seg').forEach(seg=>{const key=seg.dataset.key;
+    seg.innerHTML=OPTS[key].map(([v,l])=>`<button type="button" data-v="${v}">${l}${String(P.default[key])===String(v)?'<small>default</small>':''}</button>`).join('');
+    seg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[key]=key==='months'?Number(b.dataset.v):b.dataset.v;show();});});
+  const LABEL={machines:'Machines: storage, index, crawlers, backup',speech:'One GPU machine for speech to text',embedding:'Embedding the pages, spread over the build',reranking:'Reranking 5 million searches a month'};
+  function show(){
+    calc.querySelectorAll('.seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(String(b.dataset.v)===String(st[seg.dataset.key])))));
+    calc.querySelector('[data-key=rerank_on]').closest('.pick-row').style.display=st.rerank?'':'none';
+    const r=plan(st);document.getElementById('c-month').textContent=money(r.a);
+    document.getElementById('c-all').textContent=`a month · ${money(r.all)} over the build · embedding all pages once: ${money(r.e)}`;
+    const most=Math.max(...Object.values(r.parts));
+    document.getElementById('c-parts').innerHTML=Object.entries(r.parts).filter(([,v])=>v>0).map(([k,v])=>`<div class="mrow"><span class="lab">${LABEL[k]}</span><div class="bar" style="width:${(v/most*100).toFixed(1)}%"></div><span class="num">${money(v)} a month</span></div>`).join('');
+    document.getElementById('c-vs').innerHTML=P.models.map(m=>{const q=plan({...st,embed:m});
+      return `<button type="button" data-m="${m}" aria-pressed="${m===st.embed}"><b>Qwen3-Embedding-${m}</b><span class="m">${money(q.a)}</span><small>a month · ${P.accuracy[m]}</small></button>`;}).join('');
+  }
+  document.getElementById('c-vs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.embed=b.dataset.m;show();}});
+  show();
+  if(Math.abs(plan(P.default).a-P.check.default_a_month)>1)console.warn('price picker and cost model disagree');
+}
+
+/* the lamp board behind the opening: lamps light where slow soft patches drift across */
+const cv=document.querySelector('.hero .board');
+if(cv){
+  const ctx=cv.getContext('2d'),PITCH=26,quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W=0,H=0,run=false,last=0;const t0=performance.now();
+  const blobs=[{x:.1,y:.22,r:.26,vx:.018,ph:0},{x:.78,y:.3,r:.2,vx:-.014,ph:2},{x:.4,y:.82,r:.18,vx:.011,ph:4}];
+  function size(){const r=cv.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);}
+  function draw(t){ctx.clearRect(0,0,W,H);const asp=W/Math.max(H,1);
+    for(let y=PITCH/2;y<H;y+=PITCH)for(let x=PITCH/2;x<W;x+=PITCH){const u=x/W,v=y/H;let b=0;
+      for(const bl of blobs){const cx=((bl.x+bl.vx*t)%1.5+1.5)%1.5-.25,cy=bl.y+Math.sin(t*.25+bl.ph)*.06,d=Math.hypot((u-cx)*asp,v-cy)/bl.r;b+=Math.max(0,1-d*d);}
+      b+=.3*Math.pow(Math.max(0,Math.sin((u*1.4+v*.7)*6.2832-t*.5)),10);
+      if(Math.abs(u-.5)<.34&&Math.abs(v-.5)<.32)b*=.2;
+      if(b<.06)continue;const k=Math.min(1,b);
+      ctx.fillStyle=`rgba(255,251,245,${(.12+.42*k).toFixed(3)})`;ctx.beginPath();ctx.arc(x,y,1.4+1.9*k,0,6.2832);ctx.fill();}}
+  function loop(now){if(!run)return;if(now-last>33){last=now;draw((now-t0)/1000);}requestAnimationFrame(loop);}
+  size();draw(0);addEventListener('resize',()=>{size();draw((performance.now()-t0)/1000);});
+  if(!quiet&&'IntersectionObserver' in window)new IntersectionObserver(es=>es.forEach(e=>{const was=run;run=e.isIntersecting&&!document.hidden;if(run&&!was)requestAnimationFrame(loop);})).observe(cv);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)run=false;else if(!quiet){run=true;requestAnimationFrame(loop);}});
+}
 
 /* the live example: type the question, search three ways, write the answer, light each source as it is cited */
 const win=document.getElementById('demo');

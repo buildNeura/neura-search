@@ -6,7 +6,7 @@
 #   scrape  Firecrawl, which fetches pages from the open web; it cannot reach the data stores
 #
 # Optional profiles (install.sh sets COMPOSE_PROFILES in .env):
-#   local-models   BGE-M3 embeddings + bge-reranker-v2-m3 on this machine (no account needed)
+#   local-models   Qwen3-Embedding-0.6B on this machine (no account needed)
 #   gpu-llm        a vLLM server for the AI features on an NVIDIA GPU
 # Models are your choice: point EMBED_URL / RERANK_URL / LLM_BASE_URL at anything (docs/models.md).
 
@@ -138,27 +138,12 @@ services:
     networks: [app]
     logging: *logging
 
-  # Optional: embeddings (BAAI/bge-m3, 1024-dim) and reranking on this machine (x86-64 images).
+  # Optional: embeddings on this machine (Qwen/Qwen3-Embedding-0.6B, 1024-dim; x86-64 image).
   embed:
     profiles: [local-models]
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10
     restart: unless-stopped
-    command: ["--model-id", "BAAI/bge-m3", "--max-client-batch-size", "32"]
-    volumes: [models:/data]
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:80/health || wget -qO- http://localhost:80/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 40
-      start_period: 120s
-    networks: [app]
-    logging: *logging
-
-  rerank:
-    profiles: [local-models]
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
-    restart: unless-stopped
-    command: ["--model-id", "BAAI/bge-reranker-v2-m3"]
+    command: ["--model-id", "Qwen/Qwen3-Embedding-0.6B", "--max-client-batch-size", "32"]
     volumes: [models:/data]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:80/health || wget -qO- http://localhost:80/health"]

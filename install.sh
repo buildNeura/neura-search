@@ -38,12 +38,18 @@ else
   read -r -p "Contact: " CRAWLER_CONTACT
   case "$CRAWLER_CONTACT" in *'$'*|*'"'*|*"'"*|*'`'*) fail "The contact cannot contain \$, quotes or backticks." ;; esac
 
-  say "Embedding model (required): turns text into vectors so search finds by meaning."
-  echo "  1) Run BGE-M3 on this machine, plus a reranker (no account; downloads ~4.5 GB; x86-64 only)"
-  echo "  2) Connect your own: any OpenAI-compatible embeddings API (OpenAI, Azure, Ollama, vLLM...)"
-  read -r -p "Choose 1 or 2: " EMBED_CHOICE
+  say "AI models. Search needs an embedding model; a reranker and a chat model make it better."
+  echo "  1) DeepInfra, one API key for all three (recommended):"
+  echo "     Qwen3-Embedding-8B, Qwen3-Reranker-8B and DeepSeek V4 Pro"
+  echo "  2) On this machine, no account: Qwen3-Embedding-0.6B (downloads ~1.2 GB; x86-64 only; no reranker)"
+  echo "  3) Your own: any OpenAI-compatible embeddings API (OpenAI, Azure, Ollama, vLLM...)"
+  read -r -p "Choose 1, 2 or 3: " EMBED_CHOICE
+  EMBED_URL=""; EMBEDDING_MODEL=""; EMBEDDING_DIM=1024; DEEPINFRA_API_KEY=""
   RERANK_URL=""; RERANK_FORMAT="tei"; RERANK_MODEL=""; RERANK_API_KEY=""; EMBED_API_KEY=""; PROFILES=""
-  if [ "$EMBED_CHOICE" = "2" ]; then
+  if [ "$EMBED_CHOICE" = "1" ]; then
+    read -r -s -p "DeepInfra API key: " DEEPINFRA_API_KEY; echo
+    [ -n "$DEEPINFRA_API_KEY" ] || fail "This choice needs a DeepInfra API key."
+  elif [ "$EMBED_CHOICE" = "3" ]; then
     read -r -p "Embeddings API base URL (e.g. https://api.openai.com/v1): " EMBED_URL
     read -r -s -p "API key (empty if none): " EMBED_API_KEY; echo
     read -r -p "Model name (e.g. text-embedding-3-small): " EMBEDDING_MODEL
@@ -56,21 +62,23 @@ else
       read -r -s -p "Reranker API key (empty if none): " RERANK_API_KEY; echo
     fi
   else
-    EMBED_URL="http://embed:80/v1"; EMBEDDING_MODEL="BAAI/bge-m3"; EMBEDDING_DIM=1024
-    RERANK_URL="http://rerank:80"; PROFILES="local-models"
+    EMBED_URL="http://embed:80/v1"; EMBEDDING_MODEL="Qwen/Qwen3-Embedding-0.6B"; EMBEDDING_DIM=1024
+    PROFILES="local-models"
   fi
 
+  LLM_BASE_URL=""; LLM_MODEL=""; LLM_API_KEY=""
+  if [ -z "$DEEPINFRA_API_KEY" ]; then
   say "Optional: the AI model for chat, reasoning and analysis. Press Enter to set it later."
   echo "  1) DeepSeek V4 Pro on DeepInfra (needs a DeepInfra API key)"
   echo "  2) Your own OpenAI-compatible server: vLLM, Ollama, LM Studio... e.g. http://vllm:8000/v1"
   read -r -p "Choose 1 or 2: " LLM_CHOICE
-  LLM_BASE_URL=""; LLM_MODEL=""; LLM_API_KEY=""; DEEPINFRA_API_KEY=""
   if [ "$LLM_CHOICE" = "1" ]; then
     read -r -s -p "DeepInfra API key: " DEEPINFRA_API_KEY; echo
   elif [ "$LLM_CHOICE" = "2" ]; then
     read -r -p "Model server URL: " LLM_BASE_URL
     read -r -p "Model name: " LLM_MODEL
     read -r -s -p "API key (empty if none): " LLM_API_KEY; echo
+  fi
   fi
 
   say "Optional: your speech-to-text server (makes uploaded recordings searchable). Leave empty to skip."
@@ -121,7 +129,8 @@ RERANK_API_KEY=${RERANK_API_KEY}
 LLM_BASE_URL=${LLM_BASE_URL}
 LLM_API_KEY=${LLM_API_KEY}
 LLM_MODEL=${LLM_MODEL}
-# DeepSeek V4 Pro on DeepInfra for chat, reasoning and analysis (used when LLM_BASE_URL is empty).
+# One DeepInfra key: Qwen3-Embedding-8B and Qwen3-Reranker-8B when EMBED_URL and RERANK_URL are empty,
+# and DeepSeek V4 Pro for chat, reasoning and analysis when LLM_BASE_URL is empty.
 DEEPINFRA_API_KEY=${DEEPINFRA_API_KEY}
 STT_URL=${STT_URL}
 STT_API_KEY=${STT_API_KEY}

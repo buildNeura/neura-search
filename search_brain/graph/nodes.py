@@ -114,7 +114,7 @@ async def ensure_schema() -> None:
             " vector REAL[] NOT NULL,"
             " created_at TIMESTAMPTZ DEFAULT NOW());")
         # Model column (cost audit 2026-07-25 §9.2 item 6): the key was text-only, so the planned
-        # same-dimension voyage-4 → BGE-M3 swap (F3) would silently serve the OLD model's vectors
+        # same-dimension model swap (F3) would silently serve the OLD model's vectors
         # forever. Reads now filter by model; a swap just misses and lazily overwrites — no
         # truncate-and-pray migration step. Existing rows are all voyage-4, hence the default.
         await conn.execute(

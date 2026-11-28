@@ -70,7 +70,7 @@ Reason walks that graph to an answer with its sources (the reasoning part sped u
 | Page reading | Firecrawl, built from a pinned upstream commit plus two small patches of ours ([third_party/firecrawl](third_party/firecrawl/README.md)) |
 | Crawler | NeuraSearchBot: goes where you send it, names itself, obeys robots.txt, keeps each site's pace however many bots run, and takes no for an answer ([docs/crawler.md](docs/crawler.md)) |
 | Front door | Caddy, with automatic TLS |
-| **Models** | **Yours.** By default BGE-M3 for embeddings and bge-reranker-v2-m3 for reranking, both on the same machine, and DeepSeek V4 Pro on DeepInfra for chat and reasoning once you add a key. Any embedding model (required), reranker, chat and speech-to-text model over the OpenAI- and Cohere-style APIs instead. [Where to change each one](docs/models.md#the-defaults-and-where-to-change-them) |
+| **Models** | **Yours.** By default, with one DeepInfra key: Qwen3-Embedding-8B for embeddings, Qwen3-Reranker-8B for reranking and DeepSeek V4 Pro for chat and reasoning. Or Qwen3-Embedding-0.6B on the same machine with no account, or any embedding model (required), reranker, chat and speech-to-text model over the OpenAI- and Cohere-style APIs. [Where to change each one](docs/models.md#the-defaults-and-where-to-change-them) |
 
 ## Install
 
@@ -82,9 +82,10 @@ cd neura-search
 ./install.sh
 ```
 
-The script asks for the address people will use and for your models: connect your own, or run
-the bundled open ones on the same machine (BGE-M3 and a reranker; no account, ~4.5 GB download).
-You can change either later, move them to a GPU, or swap in another model:
+The script asks for the address people will use and for your models: one DeepInfra key for
+Qwen3-Embedding-8B, Qwen3-Reranker-8B and DeepSeek V4 Pro (the default), Qwen3-Embedding-0.6B on
+the same machine (no account, ~1.2 GB download), or your own servers. You can change them later,
+move them to a GPU, or swap in another model:
 [docs/models.md](docs/models.md#the-defaults-and-where-to-change-them) has the settings and
 snippets for each.
 It generates every password and key, starts the stack, and creates the first admin (you type the
@@ -115,52 +116,42 @@ password). For a local try-out, give `http://localhost:8080` as the address.
 - **Developers:** MCP, the REST API, API keys, the website search box and the operator API:
   [docs/developers.md](docs/developers.md).
 
-## Example: 10 billion pages on about $7,500 a month
+## Example: 10 billion pages for about $17,400 a month
 
 [docs/example-10b-pages.md](docs/example-10b-pages.md) works through one company running Neura
-Search over 10 billion web pages and its own knowledge: 29 rented Hetzner machines, about $7,500
-a month at Hetzner's prices of 27 November 2026, filled over two to three years, for a few
-thousand staff making up to 5 million searches a month. (The same example came to about $4,500
-at July 2026 prices; Hetzner's prices for these machines have risen since.) It shows where
-every machine goes, what each saving costs you, and what is not included (the people who run
-the machines, above all). It is an estimate: nobody has run Neura Search at that size, and it
-depends on changes listed there that are not in this release yet.
+Search over 10 billion web pages and its own knowledge, for a few thousand staff making up to 5
+million searches a month: 29 rented Hetzner machines, with the models on DeepInfra, filled over
+two years. With the default models (Qwen3-Embedding-8B and Qwen3-Reranker-8B) that comes to about
+**$17,366 a month**, $416,778 over the two years; with the smallest models on rented
+GPUs over three years, about **$7,516 a month**. It shows where every machine goes,
+what each saving costs you, and what is not included (the people who run the machines, above
+all). It is an estimate: nobody has run Neura Search at that size, and it depends on changes
+listed there that are not in this release yet. Every figure comes from
+[tools/cost_model.py](tools/cost_model.py).
 
-How long it takes depends on how many crawler machines (and, past a point, GPUs) you add:
+The embedding model reads every passage of every page, about 20 trillion tokens for 10 billion
+pages, so it decides much of the bill. Embedding them all once:
 
-| Build time | Per month | Whole build |
-|---|---|---|
-| 3 years | about $7,400 | about $267,000 |
-| 2 years | about $7,800 | about $188,000 |
-| 1 year | about $10,200 | about $122,000 |
-| 6 months | about $14,800 | about $89,000 |
+| Embedding model | Right passage first, our test | On DeepInfra | On the cheapest rented GPU |
+|---|---|---|---|
+| Qwen3-Embedding-0.6B | 20 of 30 right first | $100,000 | $21,033 |
+| Qwen3-Embedding-4B | not tested | $200,000 | $147,231 |
+| Qwen3-Embedding-8B | 23 of 30 right first (24 at full size) | $200,000 | $304,979 |
+
+The whole install a month, with the reranker of the same size, both on DeepInfra:
+
+| Build time | Qwen3-Embedding-0.6B | Qwen3-Embedding-4B | Qwen3-Embedding-8B (default) |
+|---|---|---|---|
+| 3 years | $9,854 a month | $13,202 a month | $14,152 a month |
+| 2 years | $11,679 a month | $16,416 a month | $17,366 a month |
+| 1 year | $17,262 a month | $26,165 a month | $27,115 a month |
+| 6 months | $28,318 a month | $45,555 a month | $46,505 a month |
 
 A faster build costs less in all, because storage and the index are rented in full from the
-first month. The embedding can also run on B200 or B300 GPUs rented by the hour: at this model
-size that costs about the same as the plan's own GPUs, and the B300 does this work no faster
-than the B200, for more. Six months on B200s comes to about $90,000 in all with BGE-M3, and about
-$471,000 with Qwen3-Embedding-8B (B300: about $93,000 and $535,000).
-
-The embedding model decides most of the bill at that size, because it reads every passage of
-every page (about 20 trillion tokens for 10 billion pages):
-
-| Embedding model | Right passage first, our test | GPU time for 10B pages | Whole stack, built over two years |
-|---|---|---|---|
-| BGE-M3 (bundled) or Qwen3-Embedding-0.6B | 22 / 20 of 30 | about $16,000 to $21,000 | about $7,500 a month |
-| Qwen3-Embedding-4B | not tested | about $161,000 to $244,000 | about $13,900 to $18,800 a month |
-| Qwen3-Embedding-8B | 24 of 30 | about $305,000 to $463,000 | about $19,900 to $26,700 a month |
-| Qwen3-Embedding-8B in 8-bit (FP8) | | about $203,000 to $309,000 | about $15,500 to $22,700 a month |
-
-GPU prices are November 2026 list prices, from RunPod's community cloud (RTX 6000 Ada, the
-lowest) to Hetzner's GEX430 (four RTX PRO 6000 Blackwell). On B200s the 8B model needs about
-four GPUs for a two-year build (about $23,500 a month on RunPod's community cloud); B300s cost
-more for the same speed. Building in one year instead of two
-roughly doubles the monthly figure without changing the total much. The 8B model is the most
-accurate we tested and fits a company-sized install on one GPU server; at 10 billion pages a
-0.6B-class model keeps the bill at about $7,500. The provider-by-provider workings, build times
-from six months to two and a half years, and what is not included:
-[docs/example-10b-pages.md](docs/example-10b-pages.md#using-qwen3-embedding-8b-instead). How the
-models were tested: [docs/models.md](docs/models.md#which-embedding-model-for-which-size).
+first month. Prices are list prices of 27 and 28 November 2026 (Hetzner, DeepInfra, RunPod),
+before VAT. Reranking every model on GPUs, B200s and B300s, and the workings:
+[docs/example-10b-pages.md](docs/example-10b-pages.md#the-models). How the models were tested:
+[docs/models.md](docs/models.md#which-embedding-model-for-which-size).
 
 ## Status
 
@@ -178,10 +169,10 @@ This is a working codebase released as-is, not a hosted product. What has been c
   site still gets one request per interval. An independent adversarial review found 16
   problems in the crawler; all are fixed and pinned by tests
   ([docs/design/crawler-fleet.md](docs/design/crawler-fleet.md)).
-- About 340 automated tests, run on every change.
+- About 350 automated tests, run on every change.
 
-What has not: retuning the score cutoffs for models other than Voyage voyage-4, the bundled
-BGE-M3 included (see [docs/models.md](docs/models.md)), and running at the sizes in
+What has not: retuning the score cutoffs for models other than Voyage voyage-4, the Qwen3
+defaults included (see [docs/models.md](docs/models.md)), and running at the sizes in
 [docs/scaling.md](docs/scaling.md), which are estimates.
 
 ## Security

@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     # --- Embedding model: any server speaking the OpenAI embeddings API (see docs/models.md) ---
     embed_url: str = ""             # base URL, e.g. http://embed:80/v1, http://ollama:11434/v1, https://api.openai.com/v1
     embed_api_key: str = ""         # if the server needs one
-    embedding_model: str = ""       # the model name the server expects; blank → "bge-m3" / "voyage-4"
+    embedding_model: str = ""       # the model name the server expects; blank → Qwen/Qwen3-Embedding-8B / voyage-4
     embedding_dim: int = 1024       # the model's vector size; the index is built to it
     embed_query_prefix: str = ""    # for models trained with prefixes, e.g. "query: " (e5)
     embed_document_prefix: str = ""  # e.g. "passage: " (e5)
@@ -54,10 +54,10 @@ class Settings(BaseSettings):
     # vector. Smaller vectors make the index smaller and faster, at some cost in accuracy.
     embed_truncate: bool = False
     # --- Reranker (optional): TEI's /rerank or the Cohere-style /rerank (Cohere, Jina, Voyage...) ---
-    rerank_url: str = ""            # e.g. http://rerank:80 (TEI) or https://api.cohere.com/v2
+    rerank_url: str = ""            # e.g. http://your-reranker:80 (TEI), https://api.cohere.com/v2, or DeepInfra (filled in from DEEPINFRA_API_KEY)
     rerank_api_key: str = ""
     rerank_model: str = ""          # needed by Cohere-style servers, e.g. rerank-v3.5
-    rerank_format: str = "tei"      # tei | cohere
+    rerank_format: str = "tei"      # tei | cohere | deepinfra
     # --- Speech to text (optional): any server speaking the OpenAI audio API (docs/models.md) ---
     stt_url: str = ""               # base URL, e.g. https://api.openai.com/v1, http://stt:8000/v1
     stt_api_key: str = ""
@@ -339,7 +339,7 @@ class Settings(BaseSettings):
     def active_embedding_model(self) -> str:
         """The model whose vectors the index holds (recorded with cached vectors, so a change of
         model never serves the old model's vectors)."""
-        return self.embedding_model or ("bge-m3" if self.embed_url else "voyage-4")
+        return self.embedding_model or ("Qwen/Qwen3-Embedding-8B" if self.embed_url else "voyage-4")
 
     @property
     def public_base(self) -> str:
@@ -386,9 +386,36 @@ class Settings(BaseSettings):
         return url
 
 
+DEEPINFRA_OPENAI = "https://api.deepinfra.com/v1/openai"
+DEEPINFRA_INFERENCE = "https://api.deepinfra.com/v1/inference"
+# Vector sizes of the Qwen3 embedding models; they are trained so their vectors can be cut shorter.
+QWEN3_EMBED_DIMS = {"Qwen/Qwen3-Embedding-0.6B": 1024, "Qwen/Qwen3-Embedding-4B": 2560, "Qwen/Qwen3-Embedding-8B": 4096}
+
+
+def apply_deepinfra_defaults(s: Settings) -> Settings:
+    """One DeepInfra key is enough. With no embedding server or reranker named (and no Voyage key), use
+    Qwen3-Embedding-8B, cut to EMBEDDING_DIM numbers, and Qwen3-Reranker-8B, both on DeepInfra."""
+    key = s.deepinfra_api_key
+    if not key or s.voyage_api_key:
+        return s
+    if not s.embed_url:
+        s.embed_url = DEEPINFRA_OPENAI
+        s.embed_api_key = s.embed_api_key or key
+        s.embedding_model = s.embedding_model or "Qwen/Qwen3-Embedding-8B"
+    native = QWEN3_EMBED_DIMS.get(s.embedding_model)
+    if s.embed_url.rstrip("/") == DEEPINFRA_OPENAI and native and int(s.embedding_dim) < native:
+        s.embed_truncate = True
+    if not s.rerank_url:
+        s.rerank_url = DEEPINFRA_INFERENCE
+        s.rerank_format = "deepinfra"
+        s.rerank_model = s.rerank_model or "Qwen/Qwen3-Reranker-8B"
+        s.rerank_api_key = s.rerank_api_key or key
+    return s
+
+
 @lru_cache()
 def get_settings() -> Settings:
-    return Settings()
+    return apply_deepinfra_defaults(Settings())
 
 
 # Values that ship in examples or older defaults. A secret equal to one of these is no secret.

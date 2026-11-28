@@ -98,6 +98,6 @@ index size, so they carry over unchanged.
 
 ## Models
 
-The plan sized the GPUs for a BGE-M3-class embedding model and a matching reranker on each GEX45.
+The plan sized the GPUs for a 0.6B-class embedding model (such as Qwen3-Embedding-0.6B) and a matching reranker on each GEX45.
 You can run any models you like (see [models.md](models.md)); larger ones need more GPUs, and an
 embedding model with more dimensions needs proportionally more vector memory.

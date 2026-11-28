@@ -16,14 +16,14 @@ from retrieval import reranker
 def remote(monkeypatch):
     s = embeddings.settings
     monkeypatch.setattr(s, "embed_url", "http://embed:80/v1")
-    monkeypatch.setattr(s, "embedding_model", "BAAI/bge-m3")
+    monkeypatch.setattr(s, "embedding_model", "Qwen/Qwen3-Embedding-0.6B")
     monkeypatch.setattr(s, "embedding_dim", 3)
     monkeypatch.setattr(s, "embed_batch", 32)
     monkeypatch.setattr(s, "embed_query_prefix", "")
     monkeypatch.setattr(s, "embed_document_prefix", "")
     monkeypatch.setattr(s, "embed_truncate", False)
     monkeypatch.setattr(s, "embed_text_suffix", "")
-    monkeypatch.setattr(s, "rerank_url", "http://rerank:80")
+    monkeypatch.setattr(s, "rerank_url", "http://your-reranker:80")
     monkeypatch.setattr(s, "rerank_format", "tei")
     embeddings._QCACHE.clear()
     embeddings._dim_checked = False
@@ -36,7 +36,7 @@ def remote(monkeypatch):
 def _openai_embeddings(seen):
     def handle(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
-        assert request.url.path == "/v1/embeddings" and body["model"] == "BAAI/bge-m3"
+        assert request.url.path == "/v1/embeddings" and body["model"] == "Qwen/Qwen3-Embedding-0.6B"
         seen.append(body["input"])
         data = [{"object": "embedding", "index": i, "embedding": [float(len(t)), 0.0, 1.0]}
                 for i, t in enumerate(body["input"])]
@@ -144,7 +144,7 @@ def test_rerank_tei_format(remote, monkeypatch):
         assert request.url.path == "/rerank" and body["query"] == "q"
         scores = {"alpha": 0.1, "beta": 0.9, "gamma": 0.5}
         return httpx.Response(200, json=[{"index": i, "score": scores[t]} for i, t in enumerate(body["texts"])])
-    reranker._http = httpx.AsyncClient(base_url="http://rerank:80", transport=httpx.MockTransport(handle))
+    reranker._http = httpx.AsyncClient(base_url="http://your-reranker:80", transport=httpx.MockTransport(handle))
     assert asyncio.run(reranker.rerank_texts("q", [("a", "alpha"), ("b", "beta"), ("c", "gamma")])) == ["b", "c", "a"]
 
 
@@ -158,12 +158,12 @@ def test_rerank_cohere_format(remote, monkeypatch):
         assert body["model"] == "rerank-v3.5" and body["documents"] == ["alpha", "beta"]
         return httpx.Response(200, json={"results": [{"index": 1, "relevance_score": 0.8},
                                                      {"index": 0, "relevance_score": 0.2}]})
-    reranker._http = httpx.AsyncClient(base_url="http://rerank:80", transport=httpx.MockTransport(handle))
+    reranker._http = httpx.AsyncClient(base_url="http://your-reranker:80", transport=httpx.MockTransport(handle))
     assert asyncio.run(reranker.rerank_texts("q", [("a", "alpha"), ("b", "beta")])) == ["b", "a"]
 
 
 def test_rerank_fails_open(remote, monkeypatch):
     monkeypatch.setattr(reranker, "_cfg", _on)
-    reranker._http = httpx.AsyncClient(base_url="http://rerank:80",
+    reranker._http = httpx.AsyncClient(base_url="http://your-reranker:80",
                                        transport=httpx.MockTransport(lambda r: httpx.Response(503)))
     assert asyncio.run(reranker.rerank_texts("q", [("a", "x"), ("b", "y")])) == ["a", "b"]

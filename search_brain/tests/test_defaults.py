@@ -3,6 +3,7 @@ instructions agents read never promise a field the server strips before they see
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 
 from models import Viewer
@@ -39,7 +40,7 @@ def test_the_reranker_card_names_the_reranker_in_use(monkeypatch):
     monkeypatch.setattr(billing.billing_mod, "get_setting", no_saved)
     admin = Principal(user_id="00000000-0000-0000-0000-000000000001", viewer=Viewer(tenant_id=None),
                       is_platform_admin=True)
-    monkeypatch.setattr(reranker.settings, "rerank_url", "http://rerank:80")
+    monkeypatch.setattr(reranker.settings, "rerank_url", "http://your-reranker:80")
     monkeypatch.setattr(reranker.settings, "rerank_model", "")
     shown = asyncio.run(billing.get_reranker(admin))
     assert shown["model"] != "rerank-2.5" and "RERANK_URL" in shown["model"] and shown["available"]
@@ -67,3 +68,33 @@ def test_the_default_chat_model_is_deepseek_v4_pro(monkeypatch):
     assert llm_provider._attempts(None)[0][3] == "claude-haiku-4-5"
     monkeypatch.setattr(s, "sb_gen_model", "deepseek-ai/DeepSeek-V4-Flash")
     assert llm_provider._attempts(None)[0][3] == "deepseek-ai/DeepSeek-V4-Flash"
+
+
+def test_one_deepinfra_key_fills_in_qwen3_embedding_and_reranker():
+    from config import Settings, apply_deepinfra_defaults, DEEPINFRA_OPENAI, DEEPINFRA_INFERENCE
+    s = apply_deepinfra_defaults(Settings(deepinfra_api_key="k", embed_url="", rerank_url="", voyage_api_key="",
+                                          embedding_model="", embedding_dim=1024, embed_truncate=False))
+    assert (s.embed_url, s.embedding_model, s.embed_api_key, s.embed_truncate) == (DEEPINFRA_OPENAI, "Qwen/Qwen3-Embedding-8B", "k", True)
+    assert (s.rerank_url, s.rerank_format, s.rerank_model, s.rerank_api_key) == (DEEPINFRA_INFERENCE, "deepinfra", "Qwen/Qwen3-Reranker-8B", "k")
+    own = apply_deepinfra_defaults(Settings(deepinfra_api_key="k", embed_url="http://embed:80/v1", rerank_url="",
+                                            embedding_model="Qwen/Qwen3-Embedding-0.6B", voyage_api_key=""))
+    assert own.embed_url == "http://embed:80/v1" and not own.embed_truncate      # a server you named is kept
+    none = apply_deepinfra_defaults(Settings(deepinfra_api_key="", embed_url="", rerank_url="", voyage_api_key=""))
+    assert none.embed_url == "" and none.rerank_url == ""
+
+
+def test_the_deepinfra_reranker_format(monkeypatch):
+    import httpx
+    from retrieval import reranker
+    seen = {}
+    def handler(request):
+        seen["path"], seen["body"] = request.url.path, json.loads(request.content)
+        return httpx.Response(200, json={"scores": [0.1, 0.9, 0.5]})
+    monkeypatch.setattr(reranker.settings, "rerank_url", "https://api.deepinfra.com/v1/inference")
+    monkeypatch.setattr(reranker.settings, "rerank_format", "deepinfra")
+    monkeypatch.setattr(reranker.settings, "rerank_model", "Qwen/Qwen3-Reranker-8B")
+    monkeypatch.setattr(reranker, "_http", httpx.AsyncClient(base_url="https://api.deepinfra.com/v1/inference",
+                                                             transport=httpx.MockTransport(handler)))
+    order = asyncio.run(reranker._scored_order("why", ["a", "b", "c"], "x"))
+    assert order == [1, 2, 0]
+    assert seen["path"] == "/v1/inference/Qwen/Qwen3-Reranker-8B" and seen["body"] == {"queries": ["why"], "documents": ["a", "b", "c"]}

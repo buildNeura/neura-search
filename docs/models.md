@@ -10,33 +10,36 @@ the APIs almost every provider and local model server speaks. Only the first is 
 | Chat model | no | Writes answers for chat, reasoning, analysis and skills (default: DeepSeek V4 Pro on DeepInfra) | Those features are switched off; search and browsing work |
 | Speech to text | no | Turns recordings into searchable text: uploaded meetings, calls and videos, and audio files on sites the crawler reads | Audio and video are skipped |
 
-`install.sh` asks for the embedding model and, optionally, the other two. Everything below can
-also be set in `.env`; run `docker compose up -d` after a change.
+`install.sh` asks which models to use. Everything below can also be set in `.env`; run
+`docker compose up -d` after a change.
 
 ## The defaults, and where to change them
 
-A new install (installer option 1) runs two open models on the same machine, and nothing else:
+The installer offers three choices. The first is the default:
 
-| Slot | Default | Where it runs | Change it in |
+| Slot | 1. DeepInfra, one key (default) | 2. On this machine, no account | Change it in |
 |---|---|---|---|
-| Embedding model | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3), 1024 numbers per vector | the `embed` service, [text-embeddings-inference](https://github.com/huggingface/text-embeddings-inference) (TEI) on the CPU | `.env`, and the `embed` service for the bundled server |
-| Reranker | [BAAI/bge-reranker-v2-m3](https://huggingface.co/BAAI/bge-reranker-v2-m3), re-reads the top 20 | the `rerank` service, TEI on the CPU | `.env`, the `rerank` service, and the Admin console |
-| Chat model | DeepSeek V4 Pro on DeepInfra, once `DEEPINFRA_API_KEY` is set | DeepInfra | `.env` |
-| Speech to text | none | | `.env` |
+| Embedding model | [Qwen3-Embedding-8B](https://huggingface.co/Qwen/Qwen3-Embedding-8B), vectors cut to 1024 numbers | [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B), 1024 numbers, in the `embed` service ([text-embeddings-inference](https://github.com/huggingface/text-embeddings-inference), TEI, on the CPU) | `.env`; the `embed` service for the bundled server |
+| Reranker | [Qwen3-Reranker-8B](https://huggingface.co/Qwen/Qwen3-Reranker-8B), re-reads the top 20 | none (add one any time) | `.env`, and the Admin console |
+| Chat model | DeepSeek V4 Pro | none | `.env` |
+| Speech to text | none | none | `.env` |
 
-Both bundled models are multilingual, need no account and no GPU, and are what the
-[10 billion page example](example-10b-pages.md) is priced on. Nothing changes unless you change it.
+With choice 1, `DEEPINFRA_API_KEY` is the only model setting: Search fills in the rest whenever
+`EMBED_URL`, `RERANK_URL` and `LLM_BASE_URL` are empty. Your page text, questions and company
+documents are then sent to DeepInfra to be embedded and reranked. Choice 2 keeps everything on the
+machine and needs no GPU; the third choice is your own servers. What each model costs at 10 billion
+pages is in the [10 billion page example](example-10b-pages.md#the-models).
 
 There are four places to change a model:
 
 | Place | What it decides | When it applies |
 |---|---|---|
-| `install.sh` | first run only: option 1 is the defaults above; option 2 asks for your own embeddings API and, if you want one, a Cohere-style reranker. It writes `.env` | at install |
+| `install.sh` | first run only: the three choices above. It writes `.env` | at install |
 | `.env` | every model setting: which server, which model, keys, vector size | `docker compose up -d` (recreates the services whose settings changed) |
-| `docker-compose.override.yml` | the bundled `embed` and `rerank` servers: which model they load, CPU or GPU image | `docker compose up -d` |
+| `docker-compose.override.yml` | the bundled `embed` server: which model it loads, CPU or GPU image | `docker compose up -d` |
 | Admin console, Reranker card (`/brain/console/admin`), or `POST /brain/admin/reranker` | reranker on or off, and how many top results it re-reads (2 to 20) | at once, no restart |
 
-Put changes to the bundled servers in `docker-compose.override.yml` beside `docker-compose.yml`
+Put changes to the bundled server in `docker-compose.override.yml` beside `docker-compose.yml`
 rather than editing the main file: Docker Compose reads both, and your changes survive a
 `git pull`.
 
@@ -46,19 +49,13 @@ cannot be changed under an existing index**: see
 
 ### Recipes
 
-**Keep the defaults, run them on an NVIDIA GPU.** Indexing gets much faster. The machine needs the
+**The bundled model on an NVIDIA GPU** (choice 2). Indexing gets much faster. The machine needs the
 NVIDIA driver and the NVIDIA Container Toolkit.
 
 ```yaml
 # docker-compose.override.yml
 services:
   embed:
-    image: ghcr.io/huggingface/text-embeddings-inference:89-1.10
-    deploy:
-      resources:
-        reservations:
-          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
-  rerank:
     image: ghcr.io/huggingface/text-embeddings-inference:89-1.10
     deploy:
       resources:
@@ -78,37 +75,30 @@ Pick the image for your GPU. These are the tags TEI's README lists for its 1.10 
 | Blackwell RTX 50 series, RTX PRO Blackwell (Hetzner GEX45, GEX63) | `120-1.10` (experimental) |
 | Turing: T4, RTX 2000 series | `turing-1.10` (experimental) |
 
-The same models on the same vector size: no new index is needed.
+The same model on the same vector size: no new index is needed.
 
-**Keep the defaults on an ARM machine** (Apple silicon, Graviton, Ampere Altra). The bundled
-`cpu-1.7` image is x86-64 only; TEI's newer releases publish an ARM one:
+**The bundled model on an ARM machine** (Apple silicon, Graviton, Ampere Altra). The bundled
+`cpu-1.10` image is x86-64 only; TEI publishes an ARM one:
 
 ```yaml
 # docker-compose.override.yml
 services:
   embed:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-1.10
-  rerank:
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-1.10
 ```
 
-**Another embedding model on the bundled server**, for example Qwen3-Embedding-0.6B:
+**A smaller model on DeepInfra** (choice 1 with Qwen3-Embedding-4B or 0.6B, cheaper at large sizes):
 
-```yaml
-# docker-compose.override.yml
-services:
-  embed:
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10
-    command: ["--model-id", "Qwen/Qwen3-Embedding-0.6B", "--max-client-batch-size", "32"]
-```
 ```
 # .env
-EMBEDDING_MODEL=Qwen/Qwen3-Embedding-0.6B
+DEEPINFRA_API_KEY=...
+EMBEDDING_MODEL=Qwen/Qwen3-Embedding-4B
 EMBEDDING_DIM=1024
+RERANK_MODEL=Qwen/Qwen3-Reranker-4B
 ```
 
-This is a new model, so it needs a [fresh index](#changing-the-embedding-model). TEI adds
-Qwen3's end token itself, so no `EMBED_TEXT_SUFFIX`.
+The vectors are cut to `EMBEDDING_DIM` numbers by themselves. A new model needs a
+[fresh index](#changing-the-embedding-model); a new reranker does not.
 
 **An embedding model on Ollama**, the setup measured below:
 
@@ -152,18 +142,18 @@ EMBEDDING_MODEL=text-embedding-3-small
 EMBEDDING_DIM=1536
 ```
 
-Your pages and questions then go to that provider. If the reranker moves off this machine too,
-remove `local-models` from `COMPOSE_PROFILES` in `.env` so the bundled servers stop; if only one
-moves, the other bundled server keeps running.
+Your pages and questions then go to that provider. If you were on choice 2, remove `local-models`
+from `COMPOSE_PROFILES` in `.env` so the bundled server stops.
 
-**Another reranker on the bundled server**, for example the smaller BAAI/bge-reranker-base
-(Chinese and English):
+**Qwen3-Reranker on DeepInfra** (the default with choice 1; written out, for example to use it with
+another embedding model):
 
-```yaml
-# docker-compose.override.yml
-services:
-  rerank:
-    command: ["--model-id", "BAAI/bge-reranker-base"]
+```
+# .env
+RERANK_URL=https://api.deepinfra.com/v1/inference
+RERANK_FORMAT=deepinfra
+RERANK_MODEL=Qwen/Qwen3-Reranker-8B         # or Qwen3-Reranker-4B, Qwen3-Reranker-0.6B
+RERANK_API_KEY=...                          # your DeepInfra key
 ```
 
 **A hosted or Cohere-style reranker** (Cohere, Jina, Infinity and others that answer Cohere's
@@ -208,6 +198,7 @@ For anyone putting their own server behind these settings:
 | `EMBED_URL` | `POST {EMBED_URL}/embeddings` with `{"input": [texts], "model": EMBEDDING_MODEL, "encoding_format": "float"}`, `EMBED_BATCH` texts at a time (32) | `{"data": [{"index": 0, "embedding": [numbers]}, ...]}`, one per text |
 | `RERANK_URL`, `RERANK_FORMAT=tei` | `POST {RERANK_URL}/rerank` with `{"query": q, "texts": [texts], "truncate": true}` | `[{"index": 0, "score": 0.98}, ...]` |
 | `RERANK_URL`, `RERANK_FORMAT=cohere` | `POST {RERANK_URL}/rerank` with `{"model": RERANK_MODEL, "query": q, "documents": [texts], "top_n": n}` | `{"results": [{"index": 0, "relevance_score": 0.98}, ...]}` |
+| `RERANK_URL`, `RERANK_FORMAT=deepinfra` | `POST {RERANK_URL}/{RERANK_MODEL}` with `{"queries": [q], "documents": [texts]}` | `{"scores": [0.98, ...]}`, in the order of the documents |
 
 `EMBED_API_KEY` and `RERANK_API_KEY`, when set, are sent as `Authorization: Bearer ...`. Every
 vector must have `EMBEDDING_DIM` numbers (or more, with `EMBED_TRUNCATE=true`). A reranker that
@@ -229,7 +220,8 @@ Some examples:
 
 | Where | EMBED_URL | Model | EMBEDDING_DIM |
 |---|---|---|---|
-| Bundled, on this machine (install option 1) | `http://embed:80/v1` | `BAAI/bge-m3` | 1024 |
+| DeepInfra (install choice 1, the default) | `https://api.deepinfra.com/v1/openai` | `Qwen/Qwen3-Embedding-8B` | 1024, cut from 4096 |
+| Bundled, on this machine (install choice 2) | `http://embed:80/v1` | `Qwen/Qwen3-Embedding-0.6B` | 1024 |
 | Ollama | `http://your-ollama:11434/v1` | `nomic-embed-text` | 768 |
 | OpenAI | `https://api.openai.com/v1` | `text-embedding-3-small` | 1536 |
 | vLLM, LM Studio, Azure OpenAI, Mistral, Together, DeepInfra... | their OpenAI-compatible URL | their model name | per model |
@@ -241,10 +233,10 @@ EMBED_QUERY_PREFIX="query: "            # e5 models; nomic: "search_query: "
 EMBED_DOCUMENT_PREFIX="passage: "       # e5 models; nomic: "search_document: "
 ```
 
-The bundled option runs BAAI/bge-m3 and BAAI/bge-reranker-v2-m3 on
+The bundled choice runs Qwen3-Embedding-0.6B on
 [text-embeddings-inference](https://github.com/huggingface/text-embeddings-inference) (the
-`local-models` compose profile). Its CPU images are x86-64 only; with an NVIDIA GPU, switch the
-image tag to the matching GPU tag for much faster indexing.
+`local-models` compose profile). Its CPU image is x86-64 only; with an NVIDIA GPU, switch the
+image tag to the matching GPU tag for much faster indexing (see the recipes above).
 
 Hosted Voyage is also supported natively: leave `EMBED_URL` empty and set `VOYAGE_API_KEY`.
 
@@ -267,17 +259,15 @@ Search needs one model for the whole index: queries and pages must be embedded b
 
 | Model | Parameters | Vector | Work per page | Good for |
 |---|---|---|---|---|
-| BAAI/bge-m3 (bundled) | 0.57B | 1024 | 1× | any size, up to the 10B example |
-| Qwen3-Embedding-0.6B | 0.6B | 1024, can be cut shorter | about 1× | any size |
-| Qwen3-Embedding-4B | 4B | 2560, can be cut shorter | about 7× | up to hundreds of millions of pages with several GPUs |
-| Qwen3-Embedding-8B | 7.6B | 4096, can be cut shorter | about 13-15× | a company's own knowledge and a web slice of up to about ten million pages on one GPU server |
+| Qwen3-Embedding-0.6B (bundled) | 0.6B | 1024, can be cut shorter | 1× | any size; the cheapest on your own GPUs |
+| Qwen3-Embedding-4B | 4B | 2560, can be cut shorter | about 7× | between the two; not in our test |
+| Qwen3-Embedding-8B (default, on DeepInfra) | 7.6B | 4096, can be cut shorter | about 14.5× | the most accurate in our test; on DeepInfra any size, on your own GPU server a company's knowledge and up to about ten million web pages |
 
 Measured on one Apple M2 (16 GB, Ollama, under heavy memory load, so slow in absolute terms):
 123 passages from these docs and 30 questions whose answers sit in known passages.
 
 | Model | Tokens per second | Right passage first | In the top 5 |
 |---|---|---|---|
-| bge-m3 | 801 | 22 of 30 | 28 of 30 |
 | Qwen3-Embedding-0.6B (8-bit), end token, plain questions | 478 | 20 of 30 | 27 of 30 |
 | Qwen3-Embedding-0.6B, without the end token | | 12 of 30 | 25 of 30 |
 | Qwen3-Embedding-8B (4-bit), end token, plain questions | 30 to 33 | 24 of 30 | 29 of 30 |
@@ -295,10 +285,10 @@ instruction line ("Instruct: ... Query:") here, so try both.
 
 Vectors from two models cannot be compared, so Search records which model built the index and
 will not start under another one (or with another `EMBEDDING_DIM`). It stops with a message that
-names both: "this index was built with BAAI/bge-m3 (1024 dimensions), but the service is
-configured for ...". The record is the model name exactly as `EMBEDDING_MODEL` spells it, so the
-same model moved to a server that names it differently (`BAAI/bge-m3` on TEI, `bge-m3` on Ollama)
-also counts as a change.
+names both: "this index was built with Qwen/Qwen3-Embedding-8B (1024 dimensions), but the service
+is configured for ...". The record is the model name exactly as `EMBEDDING_MODEL` spells it, so the
+same model moved to a server that names it differently (`Qwen/Qwen3-Embedding-0.6B` on TEI,
+`qwen3-embedding:0.6b` on Ollama) also counts as a change.
 
 To change model, start a fresh index, then re-add your content:
 
@@ -317,8 +307,10 @@ changed at any time without any of this.
 
 ## Reranker (optional)
 
+With a DeepInfra key and no `RERANK_URL`, Qwen3-Reranker-8B on DeepInfra (see the recipes above).
+A text-embeddings-inference server:
 ```
-RERANK_URL=http://rerank:80            # bundled (text-embeddings-inference format)
+RERANK_URL=http://your-reranker:80
 RERANK_FORMAT=tei
 ```
 or any Cohere-style rerank API (Cohere, Jina, Infinity...; Voyage has its own client, see the

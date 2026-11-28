@@ -3,7 +3,7 @@ Optional rerank stage (read-path quality): a cross-encoder scores (query, candid
 which ranks far better than comparing separate embeddings. It is the precision pass over hybrid
 retrieval's recall-oriented RRF order.
 
-Providers: a local text-embeddings-inference server serving BAAI/bge-reranker-v2-m3 (RERANK_URL,
+Providers: Qwen3-Reranker on DeepInfra (the default with DEEPINFRA_API_KEY), a text-embeddings-inference server (RERANK_URL,
 recommended; on by default when set, since it costs nothing per call), or hosted Voyage
 rerank-2.5 when only VOYAGE_API_KEY is set (off by default).
 
@@ -79,6 +79,12 @@ async def _scored_order(query: str, docs: list[str], model: str) -> list[int]:
             r.raise_for_status()
             rows = [{"index": x.get("index"), "score": x.get("relevance_score", 0.0)}
                     for x in (r.json().get("results") or []) if isinstance(x, dict)]
+        elif (settings.rerank_format or "").lower() == "deepinfra":
+            # DeepInfra's inference API: POST /{model} {queries, documents} → {scores: [...]}, in document order
+            r = await _http.post("/" + (settings.rerank_model or "").lstrip("/"),
+                                 json={"queries": [query], "documents": docs})
+            r.raise_for_status()
+            rows = [{"index": i, "score": s} for i, s in enumerate(r.json().get("scores") or [])]
         else:
             # text-embeddings-inference: {query, texts} → [{index, score}]
             r = await _http.post("/rerank", json={"query": query, "texts": docs, "truncate": True})
