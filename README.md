@@ -42,7 +42,7 @@ made-up company, BGE-M3 for embeddings (through Ollama) and DeepSeek V4 Pro for 
 Every feature, with notes on how it was set up: [docs/screenshots.md](docs/screenshots.md).
 
 **Search, then reason.** The question finds 14 results; highlighted, they form their own graph;
-Reason walks that graph to an answer with its sources (the reasoning part sped up 2.5×;
+Reason walks that graph to an answer with its sources (the reasoning part sped up;
 [full quality](site/shots/reason.mp4)).
 
 ![A recording: search, highlight the results as a graph, then Reason to a cited answer.](docs/images/workflow.webp)
