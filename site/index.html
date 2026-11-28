@@ -75,6 +75,11 @@ pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-r
 .rng i.one{background:var(--deep)}
 .mdl .num{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;text-align:right}
 h3.sub{margin-top:44px}
+.speed{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:18px;border-top:1px solid var(--line)}
+.speed div{padding:14px 14px 14px 0;border-bottom:1px solid var(--line)}
+.speed b{display:block;font-family:"Space Grotesk",sans-serif;font-size:clamp(22px,2.6vw,30px);font-weight:600}
+.speed span{display:block;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+@media(max-width:700px){.speed{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .closing{background:var(--ink);color:var(--bg)}
 .closing p{color:color-mix(in srgb,var(--bg) 75%,var(--ink));margin-top:14px;max-width:56ch}
 .closing .btn{border-color:color-mix(in srgb,var(--bg) 40%,var(--ink))}
@@ -193,10 +198,20 @@ docker compose --profile crawler up -d --scale crawler=3</pre>
   <div class="total"><b>≈ $7,500</b><span>a month, at Hetzner's list prices of 27 November 2026, before VAT</span></div>
   <p class="note">An estimate: nobody has run Neura Search at this size, and it depends on storage and index changes that are not in this release yet. It pays for machines, not for the people who run them. Every machine and every trade-off is in <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md">the full example</a>.</p>
 
+  <h3 class="sub">How long it takes.</h3>
+  <p class="note" style="font-size:16px">The crawlers set the pace. More of them, and past a point more GPUs, fill the index sooner, and the whole build costs less, because storage and the index are rented from the first month.</p>
+  <div class="speed">
+    <div><b>3 years</b><span>about $7,400 a month</span><span>$267,000 in all</span></div>
+    <div><b>2 years</b><span>about $7,800 a month</span><span>$188,000 in all</span></div>
+    <div><b>1 year</b><span>about $10,200 a month</span><span>$122,000 in all</span></div>
+    <div><b>6 months</b><span>about $14,800 a month</span><span>$89,000 in all</span></div>
+  </div>
+  <p class="note">The embedding can also run on B200 or B300 GPUs rented by the hour, for about the same money at this model size; the B300 is no faster than the B200 for this work and costs more.</p>
+
   <h3 class="sub">At this size, the embedding model sets the bill.</h3>
   <p class="note" style="font-size:16px">It reads every passage of every page: about 20 trillion tokens for 10 billion pages. A bigger model finds the right passage more often and costs more to run. Whole stack, built over two years:</p>
   <div class="models" id="models"></div>
-  <p class="note">Ranges run from the cheapest GPU cloud (RunPod community, RTX 6000 Ada) to an all-Hetzner build (GEX430, four RTX PRO 6000 Blackwell), at November 2026 list prices. GPU time alone for 10 billion pages: about $16,000 with a 0.6B-class model, $305,000 to $463,000 with Qwen3-Embedding-8B. Building in one year instead of two roughly doubles the monthly figure. The 8B model also fits a company-sized install on one GPU server. Accuracy is from our own 30-question test; speeds beyond one published H100 measurement are estimates. <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md#using-qwen3-embedding-8b-instead">Provider by provider</a>.</p>
+  <p class="note">Ranges run from the cheapest GPU cloud (RunPod community, RTX 6000 Ada) to an all-Hetzner build (GEX430, four RTX PRO 6000 Blackwell), at November 2026 list prices. On four B200s the 8B model costs about $23,500 a month over two years; B300s cost more for the same speed. GPU time alone for 10 billion pages: about $16,000 with a 0.6B-class model, $305,000 to $463,000 with Qwen3-Embedding-8B. Building in one year instead of two roughly doubles the monthly figure. The 8B model also fits a company-sized install on one GPU server. Accuracy is from our own 30-question test; speeds beyond one published H100 measurement are estimates. <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md#using-qwen3-embedding-8b-instead">Provider by provider</a>.</p>
 </div></section>
 
 <section class="band closing"><div class="wrap">

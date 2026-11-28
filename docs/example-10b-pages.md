@@ -121,9 +121,48 @@ refuse the crawler stay out of the index at any budget.
 
 ## Time
 
-At 100 to 150 pages a second, 10 billion pages take about **2.1 to 3.2 years** to read once.
-Twice the crawler machines halves that, as long as the GPUs keep up, for about $1,090 a month
-more.
+At 100 to 150 pages a second, 10 billion pages take about **2.1 to 3.2 years** to read once:
+about 100 million pages in the first one to two weeks, and a billion in three to four months.
+
+### Building faster
+
+The crawlers set the pace (each reads 10 to 15 pages a second); past about 14 million pages a day
+the four GPUs need help too (each embeds about 3.6 million pages a day with BGE-M3, an estimate).
+Everything else stays as above:
+
+| Build time | Pages a second | Crawler machines | GEX45 | Per month | Whole build |
+|---|---|---|---|---|---|
+| 3 years | 106 | 9 | 4 | $7,403 | $267k |
+| 2½ years | 127 | 11 | 4 | $7,621 | $229k |
+| 2 years | 159 | 13 | 4 | $7,839 | $188k |
+| 18 months | 212 | 17 | 6 | $8,745 | $157k |
+| 1 year | 317 | 26 | 8 | $10,196 | $122k |
+| 6 months | 635 | 51 | 16 | $14,802 | $89k |
+
+A faster build costs less in all, because storage and the index (about two-thirds of the bill)
+are rented in full from the first month, so every extra month costs about $5,500 whatever the
+speed. The slow build gets cheaper by renting storage and index machines as the index grows
+instead of all at once. A faster build also needs broader seeds: at a year's pace the bots need
+300 or more different sites in flight at once, since each site still gets one request a second.
+
+### Big GPUs by the hour: B200 and B300
+
+Embedding new pages is batch work, so it can run on a large GPU rented by the hour (RunPod bills
+by the second), with one GEX45 kept on for searches and reranking. B200 and B300 have the same
+16- and 8-bit compute (about 2,250 TFLOPS in BF16); the B300's extra speed is in 4-bit math,
+which embedding does not use. Each embeds about 84 million pages a day with BGE-M3 (estimate).
+
+| Build time | GPU hours a day | Per month, with a B200 | Per month, with a B300 | Per month, with GEX45s |
+|---|---|---|---|---|
+| 3 years | 2.6 | $7,170 | $7,246 | $7,403 |
+| 2 years | 3.9 | $7,842 | $7,955 | $7,839 |
+| 1 year | 7.8 | $9,966 | $10,194 | $10,196 |
+| 6 months | 15.6 | $14,106 | $14,561 | $14,802 |
+
+(RunPod community cloud: B200 $5.98 an hour, B300 $6.94.) At this model size the difference is
+within the error of the estimates: the GEX45s keep everything with one provider at a fixed price,
+the B200 hours need no extra machines when you speed up. The B300 costs more for the same work.
+Big GPUs matter for big models: see [Using Qwen3-Embedding-8B instead](#using-qwen3-embedding-8b-instead).
 
 The same rate also limits freshness. Revisiting all 10 billion pages takes as long as reading
 them the first time, so at this size the index is built once and refreshed selectively: feeds,
@@ -204,9 +243,12 @@ within perhaps 30%. Serving the model in 8-bit (FP8) is about 1.5 times faster (
 | RunPod | B200, community cloud | B200, 180 GB | $5.98 an hour | 83,323 (est.) | $399k | $266k |
 | RunPod | H100 SXM, community cloud | H100 SXM, 80 GB | $2.69 an hour | 36,625 | $408k | $272k |
 | Hetzner | GEX430 | 4 × RTX PRO 6000 Blackwell Max-Q, 4 × 96 GB | €3,599 a month | 65,029 (est.) | $463k | $309k |
+| RunPod | B300, community cloud | B300, 288 GB | $6.94 an hour | 83,323 (est.) | $463k | $308k |
 | Hetzner | GEX45 | RTX PRO 4000 Blackwell SFF, 24 GB | €214 a month | 3,555 (est.) | $504k | $336k |
 | Hetzner | GEX63 | RTX PRO 6000 Blackwell Max-Q, 96 GB | €999 a month | 16,257 (est.) | $514k | $343k |
+| RunPod | B200, secure cloud | B200, 180 GB | $8.99 an hour | 83,323 (est.) | $599k | $400k |
 | RunPod | H100 SXM, secure cloud | H100 SXM, 80 GB | $4.39 an hour | 36,625 | $666k | $444k |
+| RunPod | B300, secure cloud | B300, 288 GB | $10.49 an hour | 83,323 (est.) | $699k | $466k |
 
 "GPU time" is what the whole index costs to embed on that offer, however many machines share
 the work. Hetzner's GEX45, GEX63 and GEX430 are sold in Helsinki only, and each Hetzner GPU server
@@ -244,6 +286,21 @@ On RunPod's secure cloud, H100 SXM (its own data centres):
 | 24 months | 159 | 13 | 9 | $28,842 | $6,897 | **$35,740** | $858k |
 | 12 months | 317 | 26 | 18 | $57,685 | $8,313 | **$65,998** | $792k |
 | 6 months | 635 | 51 | 35 | $112,164 | $11,036 | **$123,200** | $739k |
+
+On B200 and B300 (RunPod, billed by the second, so the GPU count is an average; storage, index
+and crawlers as above). Baseten measured 121,443 tokens a second on one B200 in FP8 with its own
+engine, so the FP8 figures may be conservative:
+
+| Offer | Price | GPU time for 10B pages | 2 years: GPUs, per month | 1 year: GPUs, per month | 6 months: GPUs, per month |
+|---|---|---|---|---|---|
+| B200, community cloud | $5.98 an hour | $399k (FP8 $266k) | 3.8, $23,511 | 7.6, $41,540 | 15.2, $77,488 |
+| B300, community cloud | $6.94 an hour | $463k (FP8 $308k) | 3.8, $26,178 | 7.6, $46,874 | 15.2, $88,156 |
+| B200, secure cloud | $8.99 an hour | $599k (FP8 $400k) | 3.8, $31,873 | 7.6, $58,264 | 15.2, $110,937 |
+| B300, secure cloud | $10.49 an hour | $699k (FP8 $466k) | 3.8, $36,040 | 7.6, $66,598 | 15.2, $127,606 |
+
+Four B200s do the work of about two dozen RTX 6000 Ada, which is simpler to run; per page they
+cost about a third more on the community cloud. The B300 is the same speed for this work at a
+higher price.
 
 ### Cheaper ways to use it
 

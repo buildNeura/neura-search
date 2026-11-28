@@ -101,6 +101,20 @@ every machine goes, what each saving costs you, and what is not included (the pe
 the machines, above all). It is an estimate: nobody has run Neura Search at that size, and it
 depends on changes listed there that are not in this release yet.
 
+How long it takes depends on how many crawler machines (and, past a point, GPUs) you add:
+
+| Build time | Per month | Whole build |
+|---|---|---|
+| 3 years | about $7,400 | about $267,000 |
+| 2 years | about $7,800 | about $188,000 |
+| 1 year | about $10,200 | about $122,000 |
+| 6 months | about $14,800 | about $89,000 |
+
+A faster build costs less in all, because storage and the index are rented in full from the
+first month. The embedding can also run on B200 or B300 GPUs rented by the hour: at this model
+size that costs about the same as the plan's own GPUs, and the B300 does this work no faster
+than the B200, for more.
+
 The embedding model decides most of the bill at that size, because it reads every passage of
 every page (about 20 trillion tokens for 10 billion pages):
 
@@ -112,7 +126,9 @@ every page (about 20 trillion tokens for 10 billion pages):
 | Qwen3-Embedding-8B in 8-bit (FP8) | | about $203,000 to $309,000 | about $15,500 to $22,700 a month |
 
 GPU prices are November 2026 list prices, from RunPod's community cloud (RTX 6000 Ada, the
-lowest) to Hetzner's GEX430 (four RTX PRO 6000 Blackwell). Building in one year instead of two
+lowest) to Hetzner's GEX430 (four RTX PRO 6000 Blackwell). On B200s the 8B model needs about
+four GPUs for a two-year build (about $23,500 a month on RunPod's community cloud); B300s cost
+more for the same speed. Building in one year instead of two
 roughly doubles the monthly figure without changing the total much. The 8B model is the most
 accurate we tested and fits a company-sized install on one GPU server; at 10 billion pages a
 0.6B-class model keeps the bill at about $7,500. The provider-by-provider workings, build times
