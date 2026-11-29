@@ -22,7 +22,7 @@ EMBED_TOKENS = PAGES * TOKENS_PER_PAGE                 # 20 trillion
 SEARCHES_A_MONTH = 5_000_000
 RERANK_TOKENS_PER_SEARCH = 20 * 380                    # top 20 passages, ~300 tokens each + the model's template
 RERANK_TOKENS_A_MONTH = SEARCHES_A_MONTH * RERANK_TOKENS_PER_SEARCH
-PEAK = 3                                               # searches at the busiest hour, against the average
+PEAK = 10                                              # searches at the busiest hour, against the average
 HOURS_A_MONTH = 730
 SECONDS_A_MONTH = HOURS_A_MONTH * 3600
 SPEECH_GPU = 214 * EUR                                 # one GEX45 kept on for speech to text
@@ -43,8 +43,8 @@ OFFERS = {
     "gex45": {"name": "Hetzner GEX45", "kind": "monthly", "price": 214 * EUR, "thr8b": 3_555, "est": True},
     "gex430": {"name": "Hetzner GEX430", "kind": "monthly", "price": 3_599 * EUR, "thr8b": 65_029, "est": True},
 }
-# DeepInfra list prices, dollars a million tokens (the cheaper of its normal and batch tiers).
-API_EMBED = {"bge-m3": 0.01, "0.6B": 0.005, "4B": 0.01, "8B": 0.01}
+# DeepInfra list prices on each model's page, dollars a million tokens, read 28 November 2026.
+API_EMBED = {"bge-m3": 0.01, "0.6B": 0.01, "4B": 0.02, "8B": 0.01}
 API_RERANK = {"0.6B": 0.01, "4B": 0.025, "8B": 0.05}
 
 # Everything but the GPUs (storage, vector index, serving, bots, monitoring, backup), a month, by build time.
@@ -114,8 +114,8 @@ def tables() -> str:
             cells.append(f"{usd(p['a_month'])} a month, {usd(p['in_all'])} in all")
         out.append(f"| {months} months | " + " | ".join(cells) + " |")
     out.append("")
-    cheap = plan("0.6B", "rp-6000ada", "0.6B", "gex45", 36)
-    out.append(f"Least: Qwen3-Embedding-0.6B on RunPod RTX 6000 Ada, Qwen3-Reranker-0.6B on one GEX45, three years: "
+    cheap = plan("0.6B", "rp-6000ada", "0.6B", "deepinfra", 36)
+    out.append(f"Least: Qwen3-Embedding-0.6B on RunPod RTX 6000 Ada, Qwen3-Reranker-0.6B on DeepInfra, three years: "
                f"{usd(cheap['a_month'])} a month.")
     return "\n".join(out)
 

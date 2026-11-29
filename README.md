@@ -9,7 +9,7 @@ agents use it through MCP and a REST API.
 It is two things in one install: a research library of the web and of your staff's research, and
 a company brain that only your people can see.
 
-Free software under the AGPL-3.0, built by Karthik Ramalingam. Nothing here is sold: you run it,
+Free software under the AGPL-3.0, built by [Neura Rooms](https://rooms.buildneura.com). Nothing here is sold: you run it,
 and the index is yours.
 
 ## What it does
@@ -127,7 +127,7 @@ Search over 10 billion web pages and its own knowledge, for a few thousand staff
 million searches a month: 29 rented Hetzner machines, with the models on DeepInfra, filled over
 two years. With the default models (Qwen3-Embedding-8B and Qwen3-Reranker-8B) that comes to about
 **$17,366 a month**, $416,778 over the two years; with the smallest models on rented
-GPUs over three years, about **$7,516 a month**. It shows where every machine goes,
+GPUs over three years, about **$7,661 a month**. It shows where every machine goes,
 what each saving costs you, and what is not included (the people who run the machines, above
 all). It is an estimate: nobody has run Neura Search at that size, and it depends on changes
 listed there that are not in this release yet. Every figure comes from
@@ -139,22 +139,22 @@ pages, so it decides much of the bill. Embedding them all once:
 | Embedding model | Right passage first, our test | On DeepInfra | On the cheapest rented GPU |
 |---|---|---|---|
 | BGE-M3 | 22 of 30 right first | $200,000 | $21,033 |
-| Qwen3-Embedding-0.6B | 20 of 30 right first | $100,000 | $21,033 |
-| Qwen3-Embedding-4B | not tested | $200,000 | $147,231 |
+| Qwen3-Embedding-0.6B | 20 of 30 right first | $200,000 | $21,033 |
+| Qwen3-Embedding-4B | not tested | $400,000 | $147,231 |
 | Qwen3-Embedding-8B | 23 of 30 right first (24 at full size) | $200,000 | $304,979 |
 
 The whole install a month, with the Qwen3 reranker of the same size (0.6B with BGE-M3), both on DeepInfra:
 
 | Build time | BGE-M3 | Qwen3-Embedding-0.6B | Qwen3-Embedding-4B | Qwen3-Embedding-8B (default) |
 |---|---|---|---|---|
-| 3 years | $12,632 a month | $9,854 a month | $13,202 a month | $14,152 a month |
-| 2 years | $15,846 a month | $11,679 a month | $16,416 a month | $17,366 a month |
-| 1 year | $25,595 a month | $17,262 a month | $26,165 a month | $27,115 a month |
-| 6 months | $44,985 a month | $28,318 a month | $45,555 a month | $46,505 a month |
+| 3 years | $12,632 a month | $12,632 a month | $18,758 a month | $14,152 a month |
+| 2 years | $15,846 a month | $15,846 a month | $24,749 a month | $17,366 a month |
+| 1 year | $25,595 a month | $25,595 a month | $42,832 a month | $27,115 a month |
+| 6 months | $44,985 a month | $44,985 a month | $78,888 a month | $46,505 a month |
 
 A faster build costs less in all, because storage and the index are rented in full from the
-first month. Prices are list prices of 27 and 28 November 2026 (Hetzner, DeepInfra, RunPod),
-before VAT. Reranking every model on GPUs, B200s and B300s, and the workings:
+first month. Prices are list prices of 27 and 28 November 2026 (Hetzner, DeepInfra, RunPod's
+Community Cloud), before VAT. Reranking every model on GPUs, B200s and B300s, and the workings:
 [docs/example-10b-pages.md](docs/example-10b-pages.md#the-models). How the models were tested:
 [docs/models.md](docs/models.md#which-embedding-model-for-which-size).
 

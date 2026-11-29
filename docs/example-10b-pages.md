@@ -3,7 +3,7 @@
 A worked example of what it takes for one company to run Neura Search over 10 billion web pages
 plus its own knowledge: about **$17,366 a month** with the default models
 (Qwen3-Embedding-8B and Qwen3-Reranker-8B), built in two years, and from about
-**$7,516 a month** with the smallest models on rented GPUs over three years.
+**$7,661 a month** with the smallest embedding model on rented GPUs over three years.
 
 **Read this first.** This is an estimate, built from measurements on our own index (tens of
 thousands of pages), from Hetzner's list prices of 27 November 2026 and from DeepInfra's and
@@ -124,26 +124,27 @@ its full 4096 numbers the index and its machines would be about four times large
 | Embedding model | Right passage first, our test | DeepInfra API | RunPod RTX 6000 Ada | RunPod H100 | RunPod B200 | Hetzner GEX45 | Hetzner GEX430 |
 |---|---|---|---|---|---|---|---|
 | BGE-M3 | 22 of 30 right first | $200,000 | $21,033 | $28,141 | $27,498 | $39,547 | $95,014 |
-| Qwen3-Embedding-0.6B | 20 of 30 right first | $100,000 | $21,033 | $28,141 | $27,498 | $39,547 | $95,014 |
-| Qwen3-Embedding-4B | not tested | $200,000 | $147,231 | $196,985 | $192,484 | $248,582 | $285,041 |
+| Qwen3-Embedding-0.6B | 20 of 30 right first | $200,000 | $21,033 | $28,141 | $27,498 | $39,547 | $95,014 |
+| Qwen3-Embedding-4B | not tested | $400,000 | $147,231 | $196,985 | $192,484 | $248,582 | $285,041 |
 | Qwen3-Embedding-8B | 23 of 30 right first (24 at full size) | $200,000 | $304,979 | $408,039 | $398,716 | $508,464 | $475,068 |
 
-DeepInfra charges by the token ($0.005 a million tokens for Qwen3-Embedding-0.6B in its batch tier,
-$0.01 for 4B in batch, for 8B and for BGE-M3). BGE-M3 (0.57B parameters, 1024 numbers) is taken as fast
+DeepInfra charges by the token: $0.01 a million tokens for Qwen3-Embedding-8B, for 0.6B and for
+BGE-M3, and $0.02 for 4B (the price on each model's page, 28 November 2026). BGE-M3 (0.57B parameters, 1024 numbers) is taken as fast
 as the 0.6B model on a GPU. On your own GPUs the cost is GPU time: for the smaller models a rented GPU is far
-cheaper than the API, for 8B the API is cheaper than any GPU we priced. Hetzner's GPU servers are
+cheaper than the API, for 8B the API is cheaper than any GPU we priced. RunPod's prices are its
+Community Cloud prices; its Secure Cloud costs about half as much again ($1.09, $4.39 and $8.99 an hour). Hetzner's GPU servers are
 rented by the month, so their figures are whole machines for the whole build.
 
 ### Reranking 5 million searches, a month
 
 | Reranker | DeepInfra API | RunPod RTX 6000 Ada | RunPod H100 | RunPod B200 | Hetzner GEX45 | Hetzner GEX430 |
 |---|---|---|---|---|---|---|
-| Qwen3-Reranker-0.6B | $380 | $540 | $1,964 | $4,365 | $235 | $3,959 |
-| Qwen3-Reranker-4B | $950 | $1,080 | $1,964 | $4,365 | $1,412 | $3,959 |
-| Qwen3-Reranker-8B | $1,900 | $2,161 | $3,927 | $4,365 | $3,060 | $3,959 |
+| Qwen3-Reranker-0.6B | $380 | $540 | $1,964 | $4,365 | $706 | $3,959 |
+| Qwen3-Reranker-4B | $950 | $3,241 | $3,927 | $4,365 | $4,708 | $7,918 |
+| Qwen3-Reranker-8B | $1,900 | $5,942 | $7,855 | $8,731 | $9,651 | $11,877 |
 
-A reranker on your own GPUs must be on all the time and sized for the busiest hour (taken as three
-times the average), so small models are cheapest on a GPU and the 8B model is cheapest on the API.
+A reranker on your own GPUs must be on all the time and sized for the busiest hour (taken as ten
+times the average, the same as for serving), so at this many searches every reranker is cheapest on the API.
 A search without a reranker still works; its results come in a good order, just not the best.
 
 ### How fast each GPU embeds
@@ -182,7 +183,7 @@ only, with a one-time setup fee of about a month's price.
 ## Time
 
 At 159 pages a second, 10 billion pages take about **two years** to read once: about 100 million
-pages in the first week or two, and a billion in about three months.
+pages in the first week or two, and a billion in about two and a half months.
 
 ### Building faster or slower
 
@@ -191,10 +192,10 @@ reranker of the same size (Qwen3-Reranker-0.6B with BGE-M3), both on DeepInfra:
 
 | Build time | Pages a second | Crawler machines | Machines a month | With BGE-M3 | With Qwen3-Embedding-0.6B | With Qwen3-Embedding-4B | With Qwen3-Embedding-8B |
 |---|---|---|---|---|---|---|---|
-| 3 years | 106 | 9 | $6,696 | $12,632 a month | $9,854 a month | $13,202 a month | $14,152 a month |
-| 2 years | 159 | 13 | $7,132 | $15,846 a month | $11,679 a month | $16,416 a month | $17,366 a month |
-| 1 year | 317 | 26 | $8,548 | $25,595 a month | $17,262 a month | $26,165 a month | $27,115 a month |
-| 6 months | 635 | 51 | $11,271 | $44,985 a month | $28,318 a month | $45,555 a month | $46,505 a month |
+| 3 years | 106 | 9 | $6,696 | $12,632 a month | $12,632 a month | $18,758 a month | $14,152 a month |
+| 2 years | 159 | 13 | $7,132 | $15,846 a month | $15,846 a month | $24,749 a month | $17,366 a month |
+| 1 year | 317 | 26 | $8,548 | $25,595 a month | $25,595 a month | $42,832 a month | $27,115 a month |
+| 6 months | 635 | 51 | $11,271 | $44,985 a month | $44,985 a month | $78,888 a month | $46,505 a month |
 
 A faster build costs less in all, because storage and the index (most of the machines) are rented
 in full from the first month. A faster build also needs broader seeds: at a year's pace the bots
@@ -244,7 +245,7 @@ these servers; check their current terms.
 ## Ways to spend less
 
 - **A smaller model.** Qwen3-Embedding-0.6B on RunPod RTX 6000 Ada GPUs and Qwen3-Reranker-0.6B on
-  one GEX45, built over three years, come to about **$7,516 a month**, at some cost
+  DeepInfra, built over three years, come to about **$7,661 a month**, at some cost
   in accuracy (20 of 30 right first in our test, against 23 for 8B cut to 1024). Qwen3-Embedding-4B
   sits in between and was not in our test.
 - **Storage on SX65-2** (4 × 16 TB disks, €84): 27 of them hold the same 864 TB for €2,268, about

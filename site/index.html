@@ -608,7 +608,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
       </div>
       <ul class="lines" id="c-lines"></ul>
       <div class="machines" id="c-machines"></div>
-      <p class="fine">Estimates. GPU speeds beyond one published H100 measurement are estimated; accuracy is from our own 30-question test.</p>
+      <p class="fine">Estimates, at list prices of 28 November 2026 (RunPod: Community Cloud). GPU speeds beyond one published H100 measurement are estimated; accuracy is from our own 30-question test.</p>
     </aside>
   </div>
   <p class="note calc-note">It pays for machines and models, not for the people who run them, and it depends on storage and index changes that are not in this release yet. Every figure comes from <a href="https://github.com/buildNeura/neura-search/blob/main/tools/cost_model.py">one script</a>; every machine and trade-off is in <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md">the full example</a>.</p>
@@ -655,7 +655,7 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
   </div>
   <div class="fline">
     <span class="brand"><span class="logo" aria-hidden="true"></span>Neura Search</span>
-    <span>Built by Karthik Ramalingam. Free software under the AGPL-3.0.</span>
+    <span>Built by <a href="https://rooms.buildneura.com">Neura Rooms</a>. Free software under the AGPL-3.0.</span>
     <span class="end">The open research library.</span>
   </div>
 </div></footer>
@@ -703,7 +703,7 @@ if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.fo
 const SAYINGS=["Names itself on every request","Obeys robots.txt","Takes no for an answer","One request per site per second","Every answer cites its sources","Says so when nothing fits","Your models, your machines","Free under the AGPL-3.0"];
 document.getElementById('run-line').innerHTML=[...SAYINGS,...SAYINGS].map(t=>`<span>${t}</span>`).join('');
 
-const P=/*prices*/{"models": ["bge-m3", "0.6B", "4B", "8B"], "rerankers": ["0.6B", "4B", "8B"], "names": {"bge-m3": "BGE-M3", "0.6B": "Qwen3-Embedding-0.6B", "4B": "Qwen3-Embedding-4B", "8B": "Qwen3-Embedding-8B"}, "speed": {"bge-m3": 14.5, "0.6B": 14.5, "4B": 2.0714285714285716, "8B": 1.0}, "accuracy": {"bge-m3": "22 of 30 right first", "0.6B": "20 of 30 right first", "4B": "not tested", "8B": "23 of 30 right first (24 at full size)"}, "offers": {"deepinfra": {"name": "DeepInfra API", "kind": "api"}, "rp-6000ada": {"name": "RunPod RTX 6000 Ada", "kind": "hourly", "price": 0.74, "thr8b": 13480, "est": true}, "rp-h100": {"name": "RunPod H100", "kind": "hourly", "price": 2.69, "thr8b": 36625, "est": false}, "rp-b200": {"name": "RunPod B200", "kind": "hourly", "price": 5.98, "thr8b": 83323, "est": true}, "gex45": {"name": "Hetzner GEX45", "kind": "monthly", "price": 235.4, "thr8b": 3555, "est": true}, "gex430": {"name": "Hetzner GEX430", "kind": "monthly", "price": 3958.9000000000005, "thr8b": 65029, "est": true}}, "api_embed": {"bge-m3": 0.01, "0.6B": 0.005, "4B": 0.01, "8B": 0.01}, "api_rerank": {"0.6B": 0.01, "4B": 0.025, "8B": 0.05}, "builds": {"6": 11036, "12": 8313, "24": 6897, "36": 6461}, "embed_tokens": 20000000000000, "rerank_tokens_a_month": 38000000000, "peak": 3, "hours_a_month": 730, "speech_gpu": 235.4, "default": {"embed": "8B", "embed_on": "deepinfra", "rerank": "8B", "rerank_on": "deepinfra", "months": 24}, "check": {"default_a_month": 17365.73}}/*end prices*/;
+const P=/*prices*/{"models": ["bge-m3", "0.6B", "4B", "8B"], "rerankers": ["0.6B", "4B", "8B"], "names": {"bge-m3": "BGE-M3", "0.6B": "Qwen3-Embedding-0.6B", "4B": "Qwen3-Embedding-4B", "8B": "Qwen3-Embedding-8B"}, "speed": {"bge-m3": 14.5, "0.6B": 14.5, "4B": 2.0714285714285716, "8B": 1.0}, "accuracy": {"bge-m3": "22 of 30 right first", "0.6B": "20 of 30 right first", "4B": "not tested", "8B": "23 of 30 right first (24 at full size)"}, "offers": {"deepinfra": {"name": "DeepInfra API", "kind": "api"}, "rp-6000ada": {"name": "RunPod RTX 6000 Ada", "kind": "hourly", "price": 0.74, "thr8b": 13480, "est": true}, "rp-h100": {"name": "RunPod H100", "kind": "hourly", "price": 2.69, "thr8b": 36625, "est": false}, "rp-b200": {"name": "RunPod B200", "kind": "hourly", "price": 5.98, "thr8b": 83323, "est": true}, "gex45": {"name": "Hetzner GEX45", "kind": "monthly", "price": 235.4, "thr8b": 3555, "est": true}, "gex430": {"name": "Hetzner GEX430", "kind": "monthly", "price": 3958.9000000000005, "thr8b": 65029, "est": true}}, "api_embed": {"bge-m3": 0.01, "0.6B": 0.01, "4B": 0.02, "8B": 0.01}, "api_rerank": {"0.6B": 0.01, "4B": 0.025, "8B": 0.05}, "builds": {"6": 11036, "12": 8313, "24": 6897, "36": 6461}, "embed_tokens": 20000000000000, "rerank_tokens_a_month": 38000000000, "peak": 10, "hours_a_month": 730, "speech_gpu": 235.4, "default": {"embed": "8B", "embed_on": "deepinfra", "rerank": "8B", "rerank_on": "deepinfra", "months": 24}, "check": {"default_a_month": 17365.73}}/*end prices*/;
 /* the price picker: the same formulas as tools/cost_model.py, over the same numbers */
 const money=v=>'$'+Math.round(v).toLocaleString('en-US');
 const SEC=P.hours_a_month*3600;
