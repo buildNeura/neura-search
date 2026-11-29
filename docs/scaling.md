@@ -41,7 +41,7 @@ monthly, before VAT, including each server's IPv4 address, as listed on 27 Novem
 
 Hetzner's prices for these machines rose by 16 to 112% between July and November 2026, and the
 SX135 now comes with 16 TB disks (so stage 3 needs 16 of them, not 12). A design for one company
-that trims these choices further comes to about $7,700 to $17,400 a month at 10 billion pages:
+that trims these choices further comes to about $18,200 a month at 10 billion pages:
 [example-10b-pages.md](example-10b-pages.md).
 
 **Not included:** heavy media processing at scale (speech to text, OCR, image captions), which

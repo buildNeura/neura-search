@@ -309,6 +309,8 @@ video.flow::-webkit-media-controls-start-playback-button{display:none!important;
 .machines{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:8px}
 .machines p{font-size:.86rem;line-height:1.45;color:var(--ink-soft)}
 .machines p b{color:var(--ink);font-weight:500}
+.basis{display:inline-flex;margin-top:12px;font:600 .64rem/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:6px 10px;border-radius:999px;border:1px dashed var(--rule);color:var(--ink-soft)}
+.basis.ok{border-style:solid;border-color:color-mix(in srgb,var(--violet) 45%,transparent);color:var(--violet-ink)}
 .result .fine{margin-top:16px;font-size:.78rem;line-height:1.45;color:var(--quiet)}
 .calc-note{margin-top:22px}
 .plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px}
@@ -587,8 +589,8 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
 <section id="scale"><div class="col">
   <div class="head fade">
     <span class="tag"><span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>At scale</span>
-    <h2>10 billion pages for about <span class="hl">$17,400 a month</span>.</h2>
-    <p class="sub">A worked example for one company: 29 rented servers and the default models, filled over two years, for a few thousand staff making up to five million searches a month. Change any choice below.</p>
+    <h2>10 billion pages for about <span class="hl">$18,200 a month</span>.</h2>
+    <p class="sub">A worked example for one company: 30 rented servers and the default models, filled over two years, for a few thousand staff making up to five million searches a month. Change any choice below.</p>
   </div>
 
   <div class="calc fade" id="calc">
@@ -601,14 +603,15 @@ footer{position:relative;z-index:1;padding:48px 0 calc(40px + env(safe-area-inse
     </div>
     <aside class="result" aria-live="polite">
       <p class="rk">A month</p>
-      <p class="big" id="c-month">$17,366</p>
+      <p class="big" id="c-month">$18,228</p>
+      <p class="basis ok" id="c-basis">Confirmed prices</p>
       <div class="rgrid">
-        <div><p class="rk">Over the build</p><p class="mid" id="c-all">$416,778</p></div>
+        <div><p class="rk">Over the build</p><p class="mid" id="c-all">$437,480</p></div>
         <div><p class="rk">10B pages by</p><p class="mid" id="c-when">Nov 2028</p></div>
       </div>
       <ul class="lines" id="c-lines"></ul>
       <div class="machines" id="c-machines"></div>
-      <p class="fine">Estimates, at list prices of 28 November 2026 (RunPod: Community Cloud). GPU speeds beyond one published H100 measurement are estimated; accuracy is from our own 30-question test.</p>
+      <p class="fine">Every price is a list price confirmed on 28 November 2026 (RunPod: Community Cloud). "Hypothesis" means the choice rests on a GPU speed nobody has measured; only Qwen3-Embedding-8B on an H100 has a published measurement. Page and search counts are the example's own inputs.</p>
     </aside>
   </div>
   <p class="note calc-note">It pays for machines and models, not for the people who run them, and it depends on storage and index changes that are not in this release yet. Every figure comes from <a href="https://github.com/buildNeura/neura-search/blob/main/tools/cost_model.py">one script</a>; every machine and trade-off is in <a href="https://github.com/buildNeura/neura-search/blob/main/docs/example-10b-pages.md">the full example</a>.</p>
@@ -703,7 +706,7 @@ if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.fo
 const SAYINGS=["Names itself on every request","Obeys robots.txt","Takes no for an answer","One request per site per second","Every answer cites its sources","Says so when nothing fits","Your models, your machines","Free under the AGPL-3.0"];
 document.getElementById('run-line').innerHTML=[...SAYINGS,...SAYINGS].map(t=>`<span>${t}</span>`).join('');
 
-const P=/*prices*/{"models": ["bge-m3", "0.6B", "4B", "8B"], "rerankers": ["0.6B", "4B", "8B"], "names": {"bge-m3": "BGE-M3", "0.6B": "Qwen3-Embedding-0.6B", "4B": "Qwen3-Embedding-4B", "8B": "Qwen3-Embedding-8B"}, "speed": {"bge-m3": 14.5, "0.6B": 14.5, "4B": 2.0714285714285716, "8B": 1.0}, "accuracy": {"bge-m3": "22 of 30 right first", "0.6B": "20 of 30 right first", "4B": "not tested", "8B": "23 of 30 right first (24 at full size)"}, "offers": {"deepinfra": {"name": "DeepInfra API", "kind": "api"}, "rp-6000ada": {"name": "RunPod RTX 6000 Ada", "kind": "hourly", "price": 0.74, "thr8b": 13480, "est": true}, "rp-h100": {"name": "RunPod H100", "kind": "hourly", "price": 2.69, "thr8b": 36625, "est": false}, "rp-b200": {"name": "RunPod B200", "kind": "hourly", "price": 5.98, "thr8b": 83323, "est": true}, "gex45": {"name": "Hetzner GEX45", "kind": "monthly", "price": 235.4, "thr8b": 3555, "est": true}, "gex430": {"name": "Hetzner GEX430", "kind": "monthly", "price": 3958.9000000000005, "thr8b": 65029, "est": true}}, "api_embed": {"bge-m3": 0.01, "0.6B": 0.01, "4B": 0.02, "8B": 0.01}, "api_rerank": {"0.6B": 0.01, "4B": 0.025, "8B": 0.05}, "builds": {"6": 11036, "12": 8313, "24": 6897, "36": 6461}, "embed_tokens": 20000000000000, "rerank_tokens_a_month": 38000000000, "peak": 10, "hours_a_month": 730, "speech_gpu": 235.4, "default": {"embed": "8B", "embed_on": "deepinfra", "rerank": "8B", "rerank_on": "deepinfra", "months": 24}, "check": {"default_a_month": 17365.73}}/*end prices*/;
+const P=/*prices*/{"crawlers": {"6": 51, "12": 26, "24": 13, "36": 9}, "machine_count": {"6": 68, "12": 43, "24": 30, "36": 26}, "measured": {"embed": "8B", "on": ["rp-h100"]}, "models": ["bge-m3", "0.6B", "4B", "8B"], "rerankers": ["0.6B", "4B", "8B"], "names": {"bge-m3": "BGE-M3", "0.6B": "Qwen3-Embedding-0.6B", "4B": "Qwen3-Embedding-4B", "8B": "Qwen3-Embedding-8B"}, "speed": {"bge-m3": 14.5, "0.6B": 14.5, "4B": 2.0714285714285716, "8B": 1.0}, "accuracy": {"bge-m3": "22 of 30 right first", "0.6B": "20 of 30 right first", "4B": "not tested", "8B": "23 of 30 right first (24 at full size)"}, "offers": {"deepinfra": {"name": "DeepInfra API", "kind": "api"}, "rp-6000ada": {"name": "RunPod RTX 6000 Ada", "kind": "hourly", "price": 0.74, "thr8b": 13480, "est": true}, "rp-h100": {"name": "RunPod H100", "kind": "hourly", "price": 2.69, "thr8b": 36625, "est": false}, "rp-b200": {"name": "RunPod B200", "kind": "hourly", "price": 5.98, "thr8b": 83323, "est": true}, "gex45": {"name": "Hetzner GEX45", "kind": "monthly", "price": 249.0, "thr8b": 3555, "est": true}, "gex430": {"name": "Hetzner GEX430", "kind": "monthly", "price": 4199.0, "thr8b": 65029, "est": true}}, "api_embed": {"bge-m3": 0.01, "0.6B": 0.01, "4B": 0.02, "8B": 0.01}, "api_rerank": {"0.6B": 0.01, "4B": 0.025, "8B": 0.05}, "builds": {"6": 12268.0, "12": 9293.0, "24": 7746.0, "36": 7270.0}, "embed_tokens": 20000000000000, "rerank_tokens_a_month": 38000000000, "peak": 10, "hours_a_month": 730, "speech_gpu": 249.0, "default": {"embed": "8B", "embed_on": "deepinfra", "rerank": "8B", "rerank_on": "deepinfra", "months": 24}, "check": {"default_a_month": 18228.33}}/*end prices*/;
 /* the price picker: the same formulas as tools/cost_model.py, over the same numbers */
 const money=v=>'$'+Math.round(v).toLocaleString('en-US');
 const SEC=P.hours_a_month*3600;
@@ -734,6 +737,8 @@ if(calc){
     document.getElementById('c-month').textContent=money(r.a);
     document.getElementById('c-all').textContent=money(r.all);
     document.getElementById('c-when').textContent=byWhen(st.months);
+    const sure=(P.offers[st.embed_on].kind==='api'||(st.embed===P.measured.embed&&P.measured.on.includes(st.embed_on)))&&(!st.rerank||P.offers[st.rerank_on].kind==='api');
+    const basis=document.getElementById('c-basis');basis.textContent=sure?'Confirmed prices':'Hypothesis: GPU speed not measured';basis.classList.toggle('ok',sure);
     const L=[['Machines: storage, index, crawlers, backup',r.parts.machines],['A GPU machine for speech to text',r.parts.speech],
       ['Embedding all 10 billion pages',r.parts.embedding],['Reranking 5 million searches',r.parts.reranking]];
     document.getElementById('c-lines').innerHTML=L.filter(([,v])=>v>0).map(([l,v])=>`<li><span>${l}</span><b>${money(v)}</b></li>`).join('');
@@ -746,7 +751,7 @@ if(calc){
     if(st.rerank){const ro=P.offers[st.rerank_on];
       out.push(ro.kind==='api'?`<b>Reranking:</b> DeepInfra, paid per search.`:`<b>Reranking:</b> ${rerankMachines(st.rerank,st.rerank_on)} × ${ro.name}, always on.`);}
     else out.push(`<b>Reranking:</b> none. Results come in a good order, just not the best.`);
-    out.push(`<b>Crawling:</b> sets the pace, ${({6:51,12:26,24:13,36:9})[st.months]} crawler machines.`);
+    out.push(`<b>Crawling:</b> sets the pace, ${P.crawlers[st.months]} crawler machines (${P.machine_count[st.months]} servers in all, before any GPUs for the models).`);
     document.getElementById('c-machines').innerHTML=out.map(x=>`<p>${x}</p>`).join('');
   }
   calc.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;const key=b.closest('[data-key]').dataset.key;
