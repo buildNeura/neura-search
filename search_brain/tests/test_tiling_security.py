@@ -19,6 +19,7 @@ Runnable standalone (no pytest needed):  python3 tests/test_tiling_security.py
 from __future__ import annotations
 
 import html
+import os
 import sys
 import time
 from pathlib import Path
@@ -195,11 +196,10 @@ def p5_purity():
 
 
 def regression():
-    print("Regression — real prod pages still tile losslessly after hardening:")
-    pages = Path("/var/tmp/tiling-regression/"
-                 "pages")
-    if not pages.exists():
-        print("  [SKIP] prod page snapshots not present on this machine")
+    print("Regression — saved real pages still tile losslessly after hardening:")
+    pages = Path(os.environ.get("TILING_REGRESSION_PAGES", ""))
+    if not os.environ.get("TILING_REGRESSION_PAGES") or not pages.exists():
+        print("  [SKIP] set TILING_REGRESSION_PAGES to a folder of saved .md pages to run this")
         return
     from tiling import reconstruct
     al = lambda s: sum(c.isalnum() for c in s)  # noqa: E731
