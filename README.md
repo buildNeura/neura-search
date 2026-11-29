@@ -9,7 +9,8 @@ agents use it through MCP and a REST API.
 It is two things in one install: a research library of the web and of your staff's research, and
 a company brain that only your people can see.
 
-Free software under the AGPL-3.0, built by [Neura Rooms](https://rooms.buildneura.com). Nothing here is sold: you run it,
+Free software under the AGPL-3.0, built by [Neura Rooms](https://rooms.buildneura.com). Co-authored with
+[Claude Code](https://claude.com/claude-code). Nothing here is sold: you run it,
 and the index is yours.
 
 ## What it does
