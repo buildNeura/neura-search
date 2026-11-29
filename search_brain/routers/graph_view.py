@@ -2439,6 +2439,7 @@ _HTML = """<!doctype html>
   .resrow .rsub{margin-top:4px;font-size:13px;color:#3a3f47;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .resrow b{color:#3b6cf6;font-size:14px;margin-top:3px;flex:none}
   /* source link + favicon */
+  .rlink.rint{color:#5f6b85} .rlink.rint svg{flex:none;margin-right:6px;color:#6c4aea}
   .rlink{display:inline-flex;align-items:center;gap:7px;margin-top:7px;font-size:14px;max-width:100%}
   .rlink img{width:17px;height:17px;border-radius:3px;flex:none;background:#eef2fb}
   .rlink a{color:var(--accent);text-decoration:none;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -4486,6 +4487,18 @@ function nodeContentType(url, label, ekind){
   if(/^(how|what|why|when|where|which|who|is|are|do|does|can|should)\\b.*\\?|\\?\\s*$/i.test(lab)) return 'forum';
   return 'page';
 }
+// Where a result without a web page came from, with an icon in place of a favicon.
+function internalSource(it){
+  let o = it.origin || '';
+  try { if(!o && cy && it.id){ const n = cy.getElementById(it.id); if(n && n.length) o = n.data('origin') || ''; } } catch(e){}
+  const SRC = {
+    company: ['Company document', '<path d="M4 2.5h6l3 3v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z"/><path d="M9.5 2.5v3h3M5.5 9h5M5.5 11.5h3.5"/>'],
+    user_accredited: ["A colleague's research", '<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>'],
+    user_public: ['Shared by a member', '<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>'],
+  };
+  const s = SRC[o]; if(!s) return '';
+  return '<div class="rlink rint"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+s[1]+'</svg><span>'+s[0]+'</span></div>';
+}
 function resultRow(it, gi){
   const tag = it.match ? '<span class="mtag '+esc(it.match)+'">'+(it.match==='semantic'?'semantic':'exact')+'</span>' : '';
   // Trust badges on the row (NH4 canonical/endorsed, MH2 staleness).
@@ -4530,6 +4543,8 @@ function resultRow(it, gi){
     +'title="Extract every record on this page — zero-AI, free">'+_svg(_P.extract,12)+'<span>Extract</span></button>' : '';
   const link = dom ? '<div class="rlink"><img src="'+esc(favicon(dom))+'" onerror="this.style.display=\\'none\\'">'
     +'<a href="'+esc(safeUrl(rurl))+'" target="_blank" rel="noopener" onclick="'+lonclick+'">'+esc(dom)+' ↗</a>'+extb+'</div>' : '';
+  // No web page behind it (an uploaded document, a team post, a colleague's note): still say where it came from.
+  const srcline = link || internalSource(it);
   // Real source-page image as a thumbnail (degrades to nothing if the URL is dead).
   const thumb = it.lead_image ? '<img class="rthumb" src="'+esc(it.lead_image)+'" loading="lazy" onerror="this.style.display=\\'none\\'">' : '';
   // Flag the "noise" types inline (directory listicles, forum threads) so it's clear why they surfaced.
@@ -4543,7 +4558,7 @@ function resultRow(it, gi){
   const pmore = it.moreFrom ? '<span class="rbadge" style="background:#0f2536;color:#93c5fd;cursor:pointer" onclick="expandFromChip(event,this)" title="Show the other matching paragraphs from this page">+'+Number(it.moreFrom)+' more from this page</span>' : '';
   return '<div class="resrow'+(gi===0?' top':'')+'" data-id="'+it.id+'">'
     +'<span class="dot" style="background:'+colorFor(it.topic||'')+'"></span>'
-    +'<div class="rmain"><span class="rlabel">'+esc(it.label||it.topic||'node')+ctb+ptag+pmore+'</span>'+q+snip+link+'</div>'
+    +'<div class="rmain"><span class="rlabel">'+esc(it.label||it.topic||'node')+ctb+ptag+pmore+'</span>'+q+snip+srcline+'</div>'
     +thumb+'<b>'+(it.score!=null?Number(it.score).toFixed(2):'')+'</b></div>';
 }
 // Kept as a no-op so older result markup that calls it stays harmless.

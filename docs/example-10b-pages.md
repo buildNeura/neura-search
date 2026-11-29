@@ -136,11 +136,11 @@ rented by the month, so their figures are whole machines for the whole build.
 
 ### Reranking 5 million searches, a month
 
-| Reranker | DeepInfra API | Hetzner GEX45 | RunPod H100 | RunPod B200 |
-|---|---|---|---|---|
-| Qwen3-Reranker-0.6B | $380 | $235 | $1,964 | $4,365 |
-| Qwen3-Reranker-4B | $950 | $1,412 | $1,964 | $4,365 |
-| Qwen3-Reranker-8B | $1,900 | $3,060 | $3,927 | $4,365 |
+| Reranker | DeepInfra API | RunPod RTX 6000 Ada | RunPod H100 | RunPod B200 | Hetzner GEX45 | Hetzner GEX430 |
+|---|---|---|---|---|---|---|
+| Qwen3-Reranker-0.6B | $380 | $540 | $1,964 | $4,365 | $235 | $3,959 |
+| Qwen3-Reranker-4B | $950 | $1,080 | $1,964 | $4,365 | $1,412 | $3,959 |
+| Qwen3-Reranker-8B | $1,900 | $2,161 | $3,927 | $4,365 | $3,060 | $3,959 |
 
 A reranker on your own GPUs must be on all the time and sized for the busiest hour (taken as three
 times the average), so small models are cheapest on a GPU and the 8B model is cheapest on the API.
@@ -161,6 +161,18 @@ as fast as the embedding model of its size.
 | RunPod B200 | $5.98 an hour | 83,323 (est.) |
 | Hetzner GEX45 | €214 a month | 3,555 (est.) |
 | Hetzner GEX430 | €3,599 a month | 65,029 (est.) |
+
+### How long one machine takes on its own
+
+Embedding all 10 billion pages on a single machine of each kind. Divide by the number of machines;
+the build time you choose sets how many you need.
+
+| Embedding model | RunPod RTX 6000 Ada | RunPod H100 | RunPod B200 | Hetzner GEX45 | Hetzner GEX430 |
+|---|---|---|---|---|---|
+| BGE-M3 | 3 years | 1.2 years | 6 months | 12 years | 8 months |
+| Qwen3-Embedding-0.6B | 3 years | 1.2 years | 6 months | 12 years | 8 months |
+| Qwen3-Embedding-4B | 23 years | 8 years | 4 years | 86 years | 5 years |
+| Qwen3-Embedding-8B | 47 years | 17 years | 8 years | 178 years | 10 years |
 
 Serving a model in 8-bit (FP8) on your own GPUs is about 1.5 times faster, with little loss in
 accuracy; the tables above do not count on it. B300s are the same speed as B200s for this work

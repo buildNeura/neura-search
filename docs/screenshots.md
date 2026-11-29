@@ -16,10 +16,23 @@ Every picture below is Neura Search running on one laptop (an Apple M2 with 16 G
 - The three 0.45 score cutoffs were set to 0.55 for this model, as
   [models.md](models.md#score-cutoffs-check-them-for-your-embedding-model) describes.
 
-**The whole workflow, recorded.** The question typed, its 13 results highlighted as their own
-graph, then Reason walking that graph to an answer with its sources (the reasoning part sped up). [Full quality (MP4)](../site/shots/reason.mp4).
+**Three recordings.** They play at full quality on [search.buildneura.com](https://search.buildneura.com/#how);
+the waits on the model are sped up.
 
-![A recording: search, highlight the results as a graph, then Reason to a cited answer.](images/workflow.webp)
+Graph search: the question typed, the results read (each says where it came from), highlighted as
+their own graph, then one opened with its related findings.
+
+![A recording of graph search.](images/graph-search.webp)
+
+Reasoning: Reason walks the graph step by step to an answer with its sources, then the nodes it
+used are highlighted.
+
+![A recording of Reason.](images/reasoning.webp)
+
+The workbench: the 13 results through its overview, embedding map, clusters, topics, word cloud,
+relationships and correlations, then an AI interpretation of the map.
+
+![A recording of the analysis workbench.](images/workbench.webp)
 
 **What is not shown**
 - Growing the graph from the live web and deep research need the web-discovery and page-reading

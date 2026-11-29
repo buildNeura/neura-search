@@ -99,7 +99,7 @@ def tables() -> str:
     for m in MODELS:
         out.append(f"| {NAMES[m]} | " + " | ".join(usd(embed_total(m, k, 24)) for k in OFFERS) + " |")
     out.append("")
-    rer = ["deepinfra", "gex45", "rp-h100", "rp-b200"]
+    rer = list(OFFERS)
     out.append("| Reranker | " + " | ".join(OFFERS[k]["name"] for k in rer) + " |")
     out.append("|---|" + "---|" * len(rer))
     for m in RERANKERS:

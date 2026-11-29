@@ -41,11 +41,15 @@ Taken on a test install on one laptop: ten Wikipedia articles on batteries, docu
 made-up company, and the default models from one DeepInfra key: Qwen3-Embedding-8B, Qwen3-Reranker-8B and DeepSeek V4 Pro.
 Every feature, with notes on how it was set up: [docs/screenshots.md](docs/screenshots.md).
 
-**Search, then reason.** The question finds 13 results; highlighted, they form their own graph;
-Reason walks that graph to an answer with its sources (the reasoning part sped up;
-[full quality](site/shots/reason.mp4)).
+**Graph search.** The question finds 13 results, each saying where it came from; highlighted, they
+form their own graph, and opening one shows its text and the findings it connects to.
 
-![A recording: search, highlight the results as a graph, then Reason to a cited answer.](docs/images/workflow.webp)
+![A recording: the question typed, the results read and highlighted as a graph, then one opened with its related findings.](docs/images/graph-search.webp)
+
+**Reasoning.** Reason walks that graph step by step to an answer with its sources (the wait on the
+model sped up). Both recordings play at full quality on [search.buildneura.com](https://search.buildneura.com/#how).
+
+![A recording: the results laid out as a graph, then Reason walking it to a cited answer and highlighting the nodes it used.](docs/images/reasoning.webp)
 
 | Reason: the steps it took, then the answer | Chat with numbered sources |
 |---|---|
